@@ -135,7 +135,9 @@ The 3D core comes first: it is the heart of the project, and it produces a visib
 | Resources | ~10 BRAM36, 5 DSP, a few thousand LUTs |
 
 ## 9. Conventions
-- Verilog-2001, `` `default_nettype none `` in every file, `parameter`s for every size.
+- Clean, plain Verilog-2001: minimal comments, no compiler directives in RTL (testbenches keep
+  `` `timescale `` only), no tricks. Readability over cleverness.
+- `parameter`s for sizes that may change.
 - Active-low reset `rst_n`, synchronized per domain; RAM arrays have no reset (needed for BRAM).
 - One module per file, file name = module name. Testbench = `<module>_tb.v`.
 - The Vivado project is not committed. `scripts/create_project.tcl` recreates it.
