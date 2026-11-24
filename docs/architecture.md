@@ -69,7 +69,7 @@ Every transaction: `cs_n` low → 1 command byte → payload → `cs_n` high.
 | `0x01` | CONFIG | threshold, invert, number of views | — |
 | `0x02` | CLEAR | — | — (sets every voxel to 1, starts a scan) |
 | `0x03` | FRAME | view index, 5 coefficients + 2 offsets, 49,152 RGB bytes | — |
-| `0x04` | STATUS | — | 1 status byte: busy, buffer free, views done, error |
+| `0x04` | STATUS | — | 1 status byte: busy, buffer free, views done, overflow |
 | `0x05` | READ_GRID | — | 32,768 bytes (bit = voxel) |
 
 Exact byte layout is defined in the `cmd_parser` module spec.
@@ -131,7 +131,8 @@ The 3D core comes first: it is the heart of the project, and it produces a visib
 |---|---|
 | Carve time per view | 262,144 cycles = 2.6 ms at 100 MHz |
 | Frame transfer | ~49 KB at 10–20 MHz SPI = 20–40 ms |
-| Full scan, 18 views | under 1 s, limited by SPI and the motor, not the FPGA |
+| Motor turn + settle + capture per view | ~0.7 s (stepper, Phase 2) |
+| Full scan, 18 views | ~13–15 s, set by the motor; the FPGA is busy ~0.5% of the time |
 | Resources | ~10 BRAM36, 5 DSP, a few thousand LUTs |
 
 ## 9. Conventions
@@ -173,3 +174,5 @@ sw/           Raspberry Pi code (Phase 2)
 | D10 | 100 MHz core from MMCM, SPI in its own clock domain |
 | D11 | Voxel grid read back to the Pi; Pi draws the model |
 | D12 | All modules rewritten from scratch |
+| D13 | Ping-pong mask buffer; `overflow` is sticky (set on a dropped frame, cleared by CLEAR or reset) |
+| D14 | Dropped frames: the Pi waits for `buf_free` before each frame and checks `overflow` once at the end of the scan; if set, it rescans. No per-frame resend |
