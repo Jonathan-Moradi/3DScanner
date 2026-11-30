@@ -54,12 +54,12 @@ Synthesis on `xc7z020clg400-2`, out-of-context, 100 MHz clock constraint. All nu
 
 **Speed**
 
-| | Estimated time | Measured | Basis |
-|---|---|---|---|
-| Carving one view (262,144 voxels) | 2.6 ms | — | 1 voxel per clock at 100 MHz |
-| Sending one frame over SPI | ~40 ms | — | 49 KB at 10 MHz |
-| Turning, settling and capturing per view | ~0.7 s | — | Stepper motor |
-| Full scan, 18 views | ~13–15 s | — | The motor sets the pace; the FPGA is busy about 0.5% of the time |
+| | Estimated time | Basis |
+|---|---|---|
+| Carving one view (262,144 voxels) | 2.6 ms | 1 voxel per clock at 100 MHz |
+| Sending one frame over SPI | ~40 ms | 49 KB at 10 MHz |
+| Turning, settling and capturing per view | ~0.7 s | Stepper motor |
+| Full scan, 18 views | ~13–15 s | The motor sets the pace; the FPGA is busy about 0.5% of the time |
 
 ## Verification
 
