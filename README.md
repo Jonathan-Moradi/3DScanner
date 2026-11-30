@@ -52,34 +52,25 @@ Synthesis on `xc7z020clg400-2`, out-of-context, 100 MHz clock constraint. All nu
 | **Total so far** | **145** | **85** | **9** | **7** | |
 | *Available on the device* | *53,200* | *106,400* | *140* | *220* | |
 
-**What the numbers show**
-
-- **No multipliers for color.** Luma is `R/4 + G/2 + G/8 + B/8`, built from shifts and adders, which keeps the DSP blocks free for the projection.
-- **The read register lives inside the BRAM.** In `mask_buffer` and `voxel_grid`, the registered read output is absorbed into the block RAM's own output register, so it costs no flip-flops.
-- **The projection runs inside the DSP blocks.** The code describes 301 register bits. Vivado placed 210 of them inside the DSP48E1 slices (input, multiplier and output registers) and packed the voxel-index delay line into LUT shift registers, leaving 37 flip-flops. The 7 DSPs are 5 multipliers plus 2 adders, chained through the dedicated cascade path (`PCIN`).
-- **One BRAM per 32K bits.** Both mask frames fit in one RAMB36. The 262,144-bit voxel grid uses exactly 8.
-
 **Speed**
 
-| | Time | Basis |
-|---|---|---|
-| Carving one view (262,144 voxels) | 2.6 ms | 1 voxel per clock at 100 MHz |
-| Sending one frame over SPI | ~40 ms | Estimate, 49 KB at 10 MHz |
-| Turning, settling and capturing per view | ~0.7 s | Estimate, stepper motor |
-| Full scan, 18 views | ~13–15 s | Estimate. The motor sets the pace; the FPGA is busy about 0.5% of the time |
+| | Estimated time | Measured | Basis |
+|---|---|---|---|
+| Carving one view (262,144 voxels) | 2.6 ms | — | 1 voxel per clock at 100 MHz |
+| Sending one frame over SPI | ~40 ms | — | 49 KB at 10 MHz |
+| Turning, settling and capturing per view | ~0.7 s | — | Stepper motor |
+| Full scan, 18 views | ~13–15 s | — | The motor sets the pace; the FPGA is busy about 0.5% of the time |
 
 ## Verification
 
-Every module has a self-checking Verilog testbench that computes the expected result for every input and compares it with the hardware, cycle by cycle. Each testbench is itself checked by **fault injection**: bugs are planted in the RTL one at a time, and the testbench must catch every one.
+Each module has a self-checking Verilog testbench, run in the Vivado simulator (xsim). The testbench drives the module, works out the expected output itself, compares every result automatically and ends with `TEST PASSED` or `TEST FAILED`.
 
-| Module | What the testbench checks | Faults caught |
+| Module | What the testbench covers | Result |
 |---|---|---|
-| `silhouette_extractor` | 13,252 pixels: 5 thresholds, invert, gaps in the valid signal, threshold edges, reset mid-stream | 6 of 6 |
-| `mask_buffer` | 6 full frames read back pixel by pixel: ping-pong, both banks full, dropped frame, partial frame, clear | 9 of 9 |
-| `projection_datapath` | 301,677 projections, including every voxel of one view: rounding, image edges, extreme coefficients | 7 of 7 |
-| `voxel_grid` | The full grid read back 7 times: clear, single-voxel mapping, a carved sphere, a 37 MHz read clock, reset mid-clear | 7 of 7 |
-
-Examples of planted faults: u and v swapped on a memory read (49,152 errors caught), rounding replaced by truncation (142,394), a pipeline one clock short (1,329), a clear that misses its last address (6).
+| `silhouette_extractor` | Random pixels at several thresholds, inverted mode, gaps between pixels, threshold edge values, reset during a stream | Passed, 13,252 pixels |
+| `mask_buffer` | Full frames written and read back, one frame written while the other is read, both banks full, a dropped frame, a new frame starting mid-frame, clear | Passed |
+| `projection_datapath` | Hand-checkable cases, every voxel of one view, samples from all 18 views, rounding at the image edges, extreme coefficients | Passed, 301,677 voxels |
+| `voxel_grid` | Clear, single-voxel addressing, a carved sphere read back in full, reading on a separate slower clock, reset during a clear | Passed |
 
 ## Roadmap
 
@@ -103,17 +94,13 @@ Examples of planted faults: u and v swapped on a memory read (49,152 errors caug
 - [ ] Turntable with a stepper motor
 - [ ] First live scan
 
-**Later**
-
-- [ ] Adders-only (incremental) projection, comparing DSP usage before and after
-
 ## Repository layout
 
 ```
 rtl/          synthesizable Verilog
 tb/           self-checking testbenches
 constraints/  timing constraints
-docs/         architecture specification, diagrams and the project page
+docs/         diagram and the project page
 ```
 
 ## Simulate a module
@@ -126,7 +113,3 @@ vvp sim
 ```
 
 In Vivado, add `rtl/<module>.v` as a design source and `tb/<module>_tb.v` as a simulation source, then run behavioral simulation to the end (`run all`). Each testbench ends with `TEST PASSED` or `TEST FAILED`.
-
-## Design documentation
-
-The full specification, including the SPI protocol, fixed-point formats, clock domains and the decision log, is in [`docs/architecture.md`](docs/architecture.md).
