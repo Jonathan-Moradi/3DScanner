@@ -4,8 +4,6 @@ An FPGA hardware accelerator that builds 3D models of real objects by **space ca
 
 <p align="center"><img src="docs/img/carving.gif" alt="A voxel block on a turntable is carved into the shape of a mug, one camera view at a time" width="520"></p>
 
-> **Status: work in progress.** Phase 1 (FPGA design in simulation and synthesis): 4 of 10 modules verified and synthesized. See the [roadmap](#roadmap).
-
 ---
 
 ## How it works
