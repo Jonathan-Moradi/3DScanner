@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3DScanner: carving 3D shapes in hardware</title>
+<meta name="description" content="An FPGA that builds 3D models of real objects by carving a block of voxels down to the object's silhouettes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #eef3f6;
+  --surface: #ffffff;
+  --ink: #17212b;
+  --slate: #56677a;
+  --rule: #cfd8df;
+  --gold: #c7922f;
+  --gold-text: #8a5e14;
+  --gold-wash: #f6ead2;
+  --teal: #2a8c9a;
+  --voxel: #3e5466;
+  --carve: #d9a441;
+  --lightbox: #fbfdfe;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #10171e;
+    --surface: #17212b;
+    --ink: #e6edf3;
+    --slate: #9aa8b4;
+    --rule: #2a3642;
+    --gold: #d9a441;
+    --gold-text: #e3b45c;
+    --gold-wash: #2b2210;
+    --teal: #4fb3c1;
+    --voxel: #a9b8c6;
+    --carve: #e3b45c;
+    --lightbox: #dfe6eb;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Archivo", system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: var(--gold-text); }
+a:focus-visible, button:focus-visible, input:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+/* Header */
+.top { display: flex; align-items: center; justify-content: space-between; padding-top: 22px; padding-bottom: 22px; }
+.mark { font-weight: 800; font-variation-settings: "wdth" 125; font-size: 18px; letter-spacing: -0.01em; color: var(--ink); text-decoration: none; display: flex; align-items: center; gap: 10px; }
+.mark svg { width: 22px; height: 22px; }
+.top nav { display: flex; gap: 22px; font-size: 15px; }
+.top nav a { color: var(--slate); text-decoration: none; }
+.top nav a:hover { color: var(--ink); }
+
+/* Hero */
+.hero { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 40px; align-items: center; padding-top: 40px; padding-bottom: 72px; }
+h1 {
+  font-variation-settings: "wdth" 125;
+  font-weight: 750;
+  font-size: clamp(2.3rem, 4.6vw, 3.7rem);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  margin: 0 0 22px;
+}
+.lede { font-size: 19px; color: var(--slate); max-width: 34em; margin: 0 0 30px; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  font: inherit; font-size: 16px; font-weight: 600;
+  padding: 12px 20px; border-radius: 4px; text-decoration: none; cursor: pointer;
+  border: 1.5px solid var(--ink); color: var(--ink); background: transparent;
+}
+.btn.solid { background: var(--ink); color: var(--paper); }
+.btn:hover { border-color: var(--gold); }
+.btn.solid:hover { background: var(--voxel); border-color: var(--voxel); }
+
+.stage { position: relative; aspect-ratio: 1 / 0.92; border-radius: 6px; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 30%, var(--surface) 0%, var(--paper) 72%); }
+.stage canvas.gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: pan-y; }
+.stage canvas.gl:active { cursor: grabbing; }
+.inset {
+  position: absolute; left: 16px; bottom: 16px; background: var(--surface);
+  border: 1px solid var(--rule); border-radius: 4px; padding: 8px 8px 6px; width: 132px;
+}
+.inset canvas { width: 116px; height: 116px; display: block; image-rendering: pixelated; border-radius: 2px; }
+.inset p { margin: 5px 0 0; font-size: 12px; line-height: 1.3; color: var(--slate); }
+.hud { position: absolute; right: 16px; top: 14px; display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--slate); }
+.hud strong { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.hud button {
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--rule); border-radius: 4px; padding: 5px 11px; cursor: pointer;
+}
+.hud button:hover { border-color: var(--gold); }
+.hint { position: absolute; right: 16px; bottom: 14px; font-size: 12px; color: var(--slate); }
+.nogl { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 24px; color: var(--slate); }
+
+/* Sections */
+section.band { padding: 80px 0; border-top: 1px solid var(--rule); }
+h2 {
+  font-variation-settings: "wdth" 112;
+  font-weight: 700; font-size: clamp(1.7rem, 3vw, 2.3rem); line-height: 1.12; letter-spacing: -0.015em;
+  margin: 0 0 12px;
+}
+.intro { color: var(--slate); max-width: 40em; margin: 0 0 44px; }
+
+/* Steps */
+.steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; counter-reset: step; }
+.step { display: flex; flex-direction: column; }
+.step-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+.step-num { font-variation-settings: "wdth" 125; font-weight: 800; font-size: 34px; line-height: 1; color: var(--gold); }
+.step h3 { margin: 0; font-size: 21px; font-weight: 700; }
+.step p { margin: 0 0 16px; color: var(--slate); font-size: 16px; min-height: 3.2em; }
+.pic { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 12px; }
+.pic canvas { width: 100%; aspect-ratio: 1; display: block; border-radius: 3px; }
+.ctl { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 14px; color: var(--slate); }
+.ctl label { white-space: nowrap; }
+.ctl output { min-width: 3.4em; text-align: right; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+input[type=range] { flex: 1; accent-color: var(--gold); min-width: 0; }
+.note { font-size: 14px; color: var(--slate); margin: 10px 0 0; min-height: 2.8em; }
+
+/* Flow */
+.flow { display: flex; align-items: stretch; gap: 0; }
+.chip {
+  font: inherit; text-align: left; cursor: pointer;
+  background: var(--surface); color: var(--ink);
+  border: 1.5px solid var(--rule); border-radius: 6px; padding: 12px 14px; min-width: 0; flex: 1 1 0;
+}
+.chip b { display: block; font-size: 15px; font-weight: 700; line-height: 1.25; }
+.chip span { display: block; font-size: 13px; color: var(--slate); line-height: 1.35; margin-top: 3px; }
+.chip:hover, .chip[aria-pressed="true"] { border-color: var(--gold); }
+.chip[aria-pressed="true"] { background: var(--gold-wash); }
+.pipe { flex: 0 0 26px; align-self: center; height: 4px; border-radius: 2px;
+  background: repeating-linear-gradient(90deg, var(--teal) 0 6px, transparent 6px 14px);
+  background-size: 28px 4px; animation: flowx 0.9s linear infinite; opacity: 0.85; }
+.fpga {
+  display: flex; align-items: stretch; flex: 5 1 0; min-width: 0;
+  border: 1.5px dashed var(--slate); border-radius: 10px; padding: 30px 12px 12px; position: relative;
+}
+.fpga > .tag { position: absolute; top: 7px; left: 14px; font-size: 13px; color: var(--slate); font-weight: 600; }
+.explain { margin-top: 26px; min-height: 4.2em; max-width: 46em; font-size: 18px; }
+.explain b { font-weight: 700; }
+@keyframes flowx { to { background-position: 28px 0; } }
+
+/* Progress */
+.track { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: relative; }
+.track::before { content: ""; position: absolute; left: 10px; right: 10px; top: 10px; height: 2px; background: var(--rule); }
+.track li { position: relative; padding-top: 34px; padding-right: 14px; }
+.track .dot { position: absolute; top: 0; left: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--paper); border: 2px solid var(--rule); }
+.track li.done .dot { background: var(--gold); border-color: var(--gold); }
+.track li.now .dot { border-color: var(--gold); background: var(--paper); box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 11px var(--gold); }
+.track b { display: block; font-size: 16px; font-weight: 700; }
+.track span { display: block; font-size: 14px; color: var(--slate); }
+.track li.done span, .track li.now span { color: var(--gold-text); }
+.follow { margin-top: 34px; font-size: 16px; }
+
+footer { border-top: 1px solid var(--rule); padding: 36px 0 56px; color: var(--slate); font-size: 15px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: space-between; align-items: center; }
+footer .links { display: flex; gap: 22px; }
+
+@media (max-width: 900px) {
+  .hero { grid-template-columns: 1fr; padding-top: 16px; gap: 28px; }
+  .steps { grid-template-columns: 1fr; }
+  .step p { min-height: 0; }
+  .flow, .fpga { flex-direction: column; }
+  .fpga { padding-top: 34px; }
+  .pipe { flex: 0 0 30px; width: 4px; height: auto; align-self: center;
+    background: repeating-linear-gradient(180deg, var(--teal) 0 6px, transparent 6px 14px);
+    background-size: 4px 28px; animation-name: flowy; }
+  .track { grid-template-columns: 1fr; gap: 22px; }
+  .track::before { left: 10px; right: auto; top: 10px; bottom: 10px; width: 2px; height: auto; }
+  .track li { padding: 0 0 0 38px; }
+}
+@media (max-width: 520px) {
+  .wrap { padding: 0 16px; }
+  .top nav { gap: 14px; font-size: 14px; }
+  .inset { width: 104px; left: 10px; bottom: 10px; padding: 6px 6px 4px; }
+  .inset canvas { width: 92px; height: 92px; }
+  .hint { display: none; }
+}
+@keyframes flowy { to { background-position: 0 28px; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .pipe { animation: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="wrap top">
+  <a class="mark" href="#">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 7v10l-9 5-9-5V7z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 12 21 7M12 12v10M12 12 3 7" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+    3DScanner
+  </a>
+  <nav>
+    <a href="https://github.com/Jonathan-Moradi/3DScanner#readme">Engineering details</a>
+    <a href="https://github.com/Jonathan-Moradi/3DScanner">Code</a>
+  </nav>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div>
+      <h1>It carves away everything that isn't the object.</h1>
+      <p class="lede">3DScanner photographs an object on a turntable, turns each photo into a silhouette, and carves a 3D model out of a block of voxels. The carving runs in hardware, on an FPGA.</p>
+      <div class="actions">
+        <a class="btn solid" href="#how">See how it works</a>
+        <a class="btn" href="https://github.com/Jonathan-Moradi/3DScanner#readme">Read the engineering details</a>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <canvas class="gl" id="gl" aria-label="A block of voxels on a turntable being carved into the shape of a mug, one camera view at a time"></canvas>
+      <div class="hud"><span>View <strong id="viewNum">0</strong> of 18</span><button id="replay" type="button">Replay</button></div>
+      <div class="inset"><canvas id="seen" width="64" height="64"></canvas><p>What the camera sees</p></div>
+      <div class="hint">Drag to look around</div>
+      <div class="nogl" id="nogl">The 3D animation needs WebGL, which this browser has turned off.</div>
+    </div>
+  </div>
+
+  <section class="band" id="how">
+    <div class="wrap">
+      <h2>How it works</h2>
+      <p class="intro">Three steps, repeated for every turn of the table. Try the controls: they run the same idea the hardware does.</p>
+      <div class="steps">
+        <div class="step">
+          <div class="step-head"><span class="step-num">1</span><h3>Photograph</h3></div>
+          <p>The turntable rotates the object, and a fixed camera takes a picture at each stop.</p>
+          <div class="pic">
+            <canvas id="c1" width="320" height="320"></canvas>
+            <div class="ctl"><label for="angle">Turntable</label><input type="range" id="angle" min="0" max="355" step="5" value="40"><output id="angleOut">40°</output></div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-head"><span class="step-num">2</span><h3>Silhouette</h3></div>
+          <p>Every pixel is compared with a brightness threshold and becomes one bit: object or background.</p>
+          <div class="pic">
+            <canvas id="c2" width="320" height="320"></canvas>
+            <div class="ctl"><label for="thr">Threshold</label><input type="range" id="thr" min="20" max="250" step="1" value="165"><output id="thrOut">165</output></div>
+          </div>
+          <p class="note" id="thrNote"></p>
+        </div>
+        <div class="step">
+          <div class="step-head"><span class="step-num">3</span><h3>Carve</h3></div>
+          <p>Any voxel that lands on background in any photo can't be part of the object, so it is removed.</p>
+          <div class="pic">
+            <canvas id="c3" width="320" height="320"></canvas>
+            <div class="ctl"><label for="views">Photos used</label><input type="range" id="views" min="1" max="18" step="1" value="3"><output id="viewsOut">3</output></div>
+          </div>
+          <p class="note" id="viewsNote"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>Inside the hardware</h2>
+      <p class="intro">Pixels stream from the camera into the FPGA, and the finished shape streams back out. Select a block to see what it does.</p>
+      <div class="flow" id="flow">
+        <button class="chip" type="button" data-k="pi"><b>Camera and Pi</b><span>takes the photos</span></button>
+        <div class="pipe" aria-hidden="true"></div>
+        <div class="fpga">
+          <span class="tag">On the FPGA</span>
+          <button class="chip" type="button" data-k="rx"><b>Receive</b><span>serial link in</span></button>
+          <div class="pipe" aria-hidden="true"></div>
+          <button class="chip" type="button" data-k="sil"><b>Silhouette</b><span>pixel to bit</span></button>
+          <div class="pipe" aria-hidden="true"></div>
+          <button class="chip" type="button" data-k="buf"><b>Frame memory</b><span>two photos</span></button>
+          <div class="pipe" aria-hidden="true"></div>
+          <button class="chip" type="button" data-k="carve"><b>Carve</b><span>voxel to pixel</span></button>
+          <div class="pipe" aria-hidden="true"></div>
+          <button class="chip" type="button" data-k="grid"><b>Voxel block</b><span>the shape</span></button>
+        </div>
+        <div class="pipe" aria-hidden="true"></div>
+        <button class="chip" type="button" data-k="view"><b>3D view</b><span>on the Pi</span></button>
+      </div>
+      <p class="explain" id="explain" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>Where the project stands</h2>
+      <p class="intro">The FPGA design is being built and verified one block at a time in simulation, before it goes onto the board.</p>
+      <ol class="track">
+        <li class="done"><span class="dot"></span><b>Architecture</b><span>Done</span></li>
+        <li class="now"><span class="dot"></span><b>Carving core</b><span>In progress</span></li>
+        <li><span class="dot"></span><b>Link to the Pi</b><span>Next</span></li>
+        <li><span class="dot"></span><b>On the board</b><span>Planned</span></li>
+        <li><span class="dot"></span><b>First live scan</b><span>Planned</span></li>
+      </ol>
+      <p class="follow"><a href="https://github.com/Jonathan-Moradi/3DScanner#roadmap">Follow the detailed roadmap on GitHub</a></p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Built by Yonatan Moradi</span>
+    <span class="links">
+      <a href="https://github.com/Jonathan-Moradi/3DScanner#readme">Engineering details</a>
+      <a href="https://github.com/Jonathan-Moradi/3DScanner">Code</a>
+    </span>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  "use strict";
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var css = getComputedStyle(document.documentElement);
+  function tok(n) { return css.getPropertyValue(n).trim(); }
+
+  /* ---------- The object: a mug, in normalized coordinates (-1..1) ---------- */
+  function inMug(x, y, z) {
+    var bx = x + 0.14;
+    var body = bx * bx + z * z <= 0.46 * 0.46 && y >= -0.78 && y <= 0.66;
+    var hx = bx - 0.46 - 0.17, hy = y + 0.02;
+    var d = Math.sqrt(hx * hx + hy * hy);
+    var handle = d >= 0.15 && d <= 0.29 && Math.abs(z) <= 0.09 && bx > 0.36;
+    return body || handle;
+  }
+
+  // Dense sample of the object, used to make silhouettes and photos
+  var PTS = [];
+  (function () {
+    var R = 72;
+    for (var i = 0; i < R; i++) for (var j = 0; j < R; j++) for (var k = 0; k < R; k++) {
+      var x = (i + 0.5) / R * 2 - 1, y = (j + 0.5) / R * 2 - 1, z = (k + 0.5) / R * 2 - 1;
+      if (inMug(x, y, z)) PTS.push(x, y, z);
+    }
+  })();
+
+  var TILT = 15 * Math.PI / 180;
+  var SCALE = 0.95;   // image half-width covers 1/SCALE units
+  // Orthographic view of the turntable at angle t (radians): returns image coords 0..1 and depth
+  function project(x, y, z, t) {
+    var c = Math.cos(t), s = Math.sin(t);
+    var X = x * c - z * s;
+    var Zr = x * s + z * c;
+    var u = X;
+    var v = -y * Math.cos(TILT) + Zr * Math.sin(TILT);
+    return [0.5 + 0.5 * u * SCALE, 0.5 + 0.5 * v * SCALE, Zr * Math.cos(TILT) + y * Math.sin(TILT)];
+  }
+  function silhouette(t, M) {
+    var m = new Uint8Array(M * M);
+    for (var p = 0; p < PTS.length; p += 3) {
+      var q = project(PTS[p], PTS[p + 1], PTS[p + 2], t);
+      var px = Math.floor(q[0] * M), py = Math.floor(q[1] * M);
+      if (px >= 0 && px < M && py >= 0 && py < M) m[py * M + px] = 1;
+    }
+    return m;
+  }
+
+  function hexToRgb(h) {
+    h = h.replace("#", "");
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function fitCanvas(cv) {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = cv.clientWidth || cv.width;
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(w * dpr);
+    return cv.getContext("2d");
+  }
+
+  /* ---------- Hero: 3D voxel carving ---------- */
+  var N = 32, VIEWS = 18;
+  var stage = document.getElementById("stage");
+  var glCanvas = document.getElementById("gl");
+  var seen = document.getElementById("seen");
+  var seenCtx = seen.getContext("2d");
+  var viewNum = document.getElementById("viewNum");
+
+  function drawSeen(mask, M) {
+    var img = seenCtx.createImageData(M, M);
+    var bg = hexToRgb(tok("--lightbox")), fg = [23, 33, 43];
+    for (var i = 0; i < M * M; i++) {
+      var c = mask[i] ? fg : bg;
+      img.data[i * 4] = c[0]; img.data[i * 4 + 1] = c[1]; img.data[i * 4 + 2] = c[2]; img.data[i * 4 + 3] = 255;
+    }
+    seenCtx.putImageData(img, 0, 0);
+  }
+
+  var hero = null;
+  function initHero() {
+    if (!window.THREE) return null;
+    var renderer;
+    try { renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: true }); }
+    catch (e) { return null; }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+    var scene = new THREE.Scene();
+    var camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 0.85));
+    var sun = new THREE.DirectionalLight(0xffffff, 0.75);
+    sun.position.set(2.5, 4, 3);
+    scene.add(sun);
+
+    var table = new THREE.Group();
+    scene.add(table);
+    var disc = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 0.05, 64),
+      new THREE.MeshLambertMaterial({ color: new THREE.Color(tok("--rule")) }));
+    disc.position.y = -1.03;
+    table.add(disc);
+    var ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.012, 8, 96),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(tok("--gold")) }));
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = -1.0;
+    table.add(ring);
+
+    var size = 2 / N;
+    var geo = new THREE.BoxGeometry(size * 0.92, size * 0.92, size * 0.92);
+    var mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    var count = N * N * N;
+    var mesh = new THREE.InstancedMesh(geo, mat, count);
+    var base = new THREE.Color(tok("--voxel")), hot = new THREE.Color(tok("--carve"));
+    var centers = new Float32Array(count * 3);
+    var m4 = new THREE.Matrix4();
+    for (var n = 0; n < count; n++) {
+      var i = n % N, j = Math.floor(n / N) % N, k = Math.floor(n / (N * N));
+      var x = (i + 0.5) * size - 1, y = (j + 0.5) * size - 1, z = (k + 0.5) * size - 1;
+      centers[n * 3] = x; centers[n * 3 + 1] = y; centers[n * 3 + 2] = z;
+      m4.makeTranslation(x, y, z);
+      mesh.setMatrixAt(n, m4);
+      mesh.setColorAt(n, base);
+    }
+    table.add(mesh);
+
+    // The scanning camera: fixed, looking at the turntable from the front, tilted down
+    var camGroup = new THREE.Group();
+    var body = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.15, 0.16), new THREE.MeshLambertMaterial({ color: new THREE.Color(tok("--ink")) }));
+    var lens = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.08, 20), new THREE.MeshLambertMaterial({ color: new THREE.Color(tok("--gold")) }));
+    lens.rotation.x = Math.PI / 2;
+    lens.position.z = -0.11;
+    camGroup.add(body); camGroup.add(lens);
+    var camDist = 2.15;
+    camGroup.position.set(0, Math.sin(TILT) * camDist, Math.cos(TILT) * camDist);
+    camGroup.lookAt(0, 0, 0);
+    scene.add(camGroup);
+
+    var alive = new Uint8Array(count).fill(1);
+    var az = -0.72, el = 0.36, dist = 4.7;
+    function placeCamera() {
+      camera.position.set(Math.sin(az) * Math.cos(el) * dist, Math.sin(el) * dist, Math.cos(az) * Math.cos(el) * dist);
+      camera.lookAt(0, -0.18, 0);
+    }
+    placeCamera();
+
+    function resize() {
+      var w = stage.clientWidth, h = stage.clientHeight;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    var dragging = false, lastX = 0, lastY = 0;
+    glCanvas.addEventListener("pointerdown", function (e) { dragging = true; lastX = e.clientX; lastY = e.clientY; glCanvas.setPointerCapture(e.pointerId); });
+    glCanvas.addEventListener("pointermove", function (e) {
+      if (!dragging) return;
+      az -= (e.clientX - lastX) * 0.008;
+      el = Math.max(0.05, Math.min(1.2, el + (e.clientY - lastY) * 0.006));
+      lastX = e.clientX; lastY = e.clientY;
+      placeCamera();
+      if (!running) render();
+    });
+    glCanvas.addEventListener("pointerup", function () { dragging = false; });
+    glCanvas.addEventListener("pointercancel", function () { dragging = false; });
+
+    function render() { renderer.render(scene, camera); }
+
+    // Voxels carved by one view
+    var M = 64;
+    function carveList(t) {
+      var mask = silhouette(t, M), list = [];
+      for (var n = 0; n < count; n++) {
+        if (!alive[n]) continue;
+        var q = project(centers[n * 3], centers[n * 3 + 1], centers[n * 3 + 2], t);
+        var px = Math.floor(q[0] * M), py = Math.floor(q[1] * M);
+        var inside = px >= 0 && px < M && py >= 0 && py < M;
+        if (!inside || !mask[py * M + px]) list.push(n);
+      }
+      return { mask: mask, list: list };
+    }
+    function hide(n) {
+      m4.makeScale(0, 0, 0);
+      mesh.setMatrixAt(n, m4);
+      alive[n] = 0;
+    }
+
+    var running = false, raf = 0, timeline = null;
+    function reset() {
+      for (var n = 0; n < count; n++) {
+        alive[n] = 1;
+        m4.makeTranslation(centers[n * 3], centers[n * 3 + 1], centers[n * 3 + 2]);
+        mesh.setMatrixAt(n, m4);
+        mesh.setColorAt(n, base);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor.needsUpdate = true;
+      table.rotation.y = 0;
+      viewNum.textContent = "0";
+      seenCtx.clearRect(0, 0, 64, 64);
+    }
+
+    function finishInstantly() {
+      reset();
+      var last = null;
+      for (var v = 0; v < VIEWS; v++) {
+        var r = carveList(v * 2 * Math.PI / VIEWS);
+        for (var a = 0; a < r.list.length; a++) hide(r.list[a]);
+        last = r;
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      table.rotation.y = -(VIEWS - 1) * 2 * Math.PI / VIEWS;
+      viewNum.textContent = String(VIEWS);
+      drawSeen(last.mask, M);
+      render();
+    }
+
+    function play() {
+      cancelAnimationFrame(raf);
+      reset();
+      running = true;
+      var ROT = 420, CARVE = 520, HOLD = 120;
+      var view = 0, phase = "rotate", t0 = performance.now(), from = 0, current = null;
+      function step(now) {
+        var t = now - t0;
+        var target = -view * 2 * Math.PI / VIEWS;
+        if (phase === "rotate") {
+          var f = view === 0 ? 1 : Math.min(1, t / ROT);
+          var e = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+          table.rotation.y = from + (target - from) * e;
+          if (f >= 1) {
+            current = carveList(view * 2 * Math.PI / VIEWS);
+            drawSeen(current.mask, M);
+            viewNum.textContent = String(view + 1);
+            for (var a = 0; a < current.list.length; a++) mesh.setColorAt(current.list[a], hot);
+            mesh.instanceColor.needsUpdate = true;
+            phase = "carve"; t0 = now;
+          }
+        } else if (phase === "carve") {
+          var g = Math.min(1, t / CARVE);
+          var sc = 1 - g;
+          for (var b = 0; b < current.list.length; b++) {
+            var n = current.list[b];
+            m4.makeScale(sc, sc, sc).setPosition(centers[n * 3], centers[n * 3 + 1] - g * g * 0.25, centers[n * 3 + 2]);
+            mesh.setMatrixAt(n, m4);
+          }
+          mesh.instanceMatrix.needsUpdate = true;
+          if (g >= 1) {
+            for (var c = 0; c < current.list.length; c++) hide(current.list[c]);
+            mesh.instanceMatrix.needsUpdate = true;
+            phase = "hold"; t0 = now;
+          }
+        } else if (phase === "hold") {
+          if (t >= HOLD) {
+            view++;
+            if (view >= VIEWS) { phase = "spin"; t0 = now; from = table.rotation.y; }
+            else { phase = "rotate"; t0 = now; from = table.rotation.y; }
+          }
+        } else if (phase === "spin") {
+          table.rotation.y = from - t * 0.00035;
+        }
+        render();
+        raf = requestAnimationFrame(step);
+      }
+      raf = requestAnimationFrame(step);
+    }
+
+    return { play: play, finishInstantly: finishInstantly, render: render };
+  }
+
+  hero = initHero();
+  if (!hero) {
+    document.getElementById("nogl").style.display = "flex";
+    glCanvas.style.display = "none";
+  } else if (reduceMotion) {
+    hero.finishInstantly();
+  } else {
+    var started = false;
+    var io = new IntersectionObserver(function (entries) {
+      if (entries[0].isIntersecting && !started) { started = true; setTimeout(hero.play, 500); io.disconnect(); }
+    }, { threshold: 0.35 });
+    io.observe(stage);
+  }
+  document.getElementById("replay").addEventListener("click", function () {
+    if (!hero) return;
+    if (reduceMotion) hero.finishInstantly(); else hero.play();
+  });
+
+  /* ---------- Step 1 and 2: the photo and its silhouette ---------- */
+  var P = 128;
+  var photo = new Uint8ClampedArray(P * P * 3);
+  var lum = new Uint8Array(P * P);
+  var truth = new Uint8Array(P * P);
+  function makePhoto(t) {
+    var depth = new Float32Array(P * P).fill(-9);
+    var shade = new Float32Array(P * P);
+    var light = [0.55, 0.45, 0.70];
+    var c = Math.cos(t), s = Math.sin(t);
+    for (var p = 0; p < PTS.length; p += 3) {
+      var x = PTS[p], y = PTS[p + 1], z = PTS[p + 2];
+      var q = project(x, y, z, t);
+      var px = Math.floor(q[0] * P), py = Math.floor(q[1] * P);
+      if (px < 0 || px >= P || py < 0 || py >= P) continue;
+      var idx = py * P + px;
+      if (q[2] > depth[idx]) {
+        depth[idx] = q[2];
+        // approximate surface normal of the mug body, rotated into the camera frame
+        var bx = x + 0.14, len = Math.sqrt(bx * bx + z * z) || 1;
+        var nx = bx / len, nz = z / len;
+        var cx = nx * c - nz * s, cz = nx * s + nz * c;
+        var lam = Math.max(0, cx * light[0] + cz * light[2]);
+        shade[idx] = 0.42 + 0.58 * lam + (y > 0.60 ? 0.12 : 0);
+      }
+    }
+    var bg = hexToRgb("#f4f8fa");
+    var mug = hexToRgb("#2a8c9a");
+    for (var py2 = 0; py2 < P; py2++) for (var px2 = 0; px2 < P; px2++) {
+      var i2 = py2 * P + px2, r, g, b;
+      if (depth[i2] > -9) {
+        var k = shade[i2];
+        r = mug[0] * k + 30 * k * k; g = mug[1] * k + 30 * k * k; b = mug[2] * k + 30 * k * k;
+        truth[i2] = 1;
+      } else {
+        var vign = 1 - 0.10 * Math.pow((px2 - 64) / 90, 2) - 0.06 * (py2 / P);
+        r = bg[0] * vign; g = bg[1] * vign; b = bg[2] * vign;
+        // soft shadow on the table under the mug
+        var sx = (px2 - 58) / 34, sy = (py2 - 118) / 6;
+        var sh = Math.exp(-(sx * sx + sy * sy));
+        r -= 62 * sh; g -= 62 * sh; b -= 58 * sh;
+        truth[i2] = 0;
+      }
+      photo[i2 * 3] = r; photo[i2 * 3 + 1] = g; photo[i2 * 3 + 2] = b;
+      lum[i2] = Math.round(0.25 * r + 0.625 * g + 0.125 * b);
+    }
+  }
+
+  var c1 = document.getElementById("c1"), c2 = document.getElementById("c2"), c3 = document.getElementById("c3");
+  var off = document.createElement("canvas"); off.width = P; off.height = P;
+  var offCtx = off.getContext("2d");
+
+  function drawStep1(t) {
+    var ctx = fitCanvas(c1), W = c1.width;
+    var img = offCtx.createImageData(P, P);
+    for (var i = 0; i < P * P; i++) { img.data[i * 4] = photo[i * 3]; img.data[i * 4 + 1] = photo[i * 3 + 1]; img.data[i * 4 + 2] = photo[i * 3 + 2]; img.data[i * 4 + 3] = 255; }
+    offCtx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(off, 0, 0, W, W);
+    // top-view inset: turntable, mug footprint, camera
+    var R = W * 0.16, cx = W - R - W * 0.05, cy = R + W * 0.05;
+    ctx.fillStyle = "rgba(255,255,255,0.92)";
+    ctx.beginPath(); ctx.arc(cx, cy, R * 1.18, 0, 7); ctx.fill();
+    ctx.strokeStyle = tok("--gold"); ctx.lineWidth = Math.max(1, W / 220);
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
+    var c = Math.cos(t), s = Math.sin(t);
+    ctx.fillStyle = "#2a8c9a";
+    for (var p = 0; p < PTS.length; p += 27) {
+      var x = PTS[p], z = PTS[p + 2];
+      var X = x * c - z * s, Z = x * s + z * c;
+      ctx.fillRect(cx + X * R * 0.95, cy - Z * R * 0.95, W / 160, W / 160);
+    }
+    ctx.fillStyle = "#17212b";
+    ctx.beginPath(); ctx.moveTo(cx, cy + R * 1.05); ctx.lineTo(cx - R * 0.22, cy + R * 1.35); ctx.lineTo(cx + R * 0.22, cy + R * 1.35); ctx.closePath(); ctx.fill();
+  }
+
+  var thrNote = document.getElementById("thrNote");
+  function drawStep2(thr) {
+    var ctx = fitCanvas(c2), W = c2.width;
+    var img = offCtx.createImageData(P, P), missed = 0, extra = 0;
+    for (var i = 0; i < P * P; i++) {
+      var on = lum[i] < thr ? 1 : 0;
+      if (truth[i] && !on) missed++;
+      if (!truth[i] && on) extra++;
+      var col = on ? [23, 33, 43] : [244, 248, 250];
+      if (truth[i] && !on) col = [233, 205, 150];
+      if (!truth[i] && on) col = [176, 70, 60];
+      img.data[i * 4] = col[0]; img.data[i * 4 + 1] = col[1]; img.data[i * 4 + 2] = col[2]; img.data[i * 4 + 3] = 255;
+    }
+    offCtx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, 0, 0, W, W);
+    if (missed > 150) thrNote.textContent = "Too low: the bright side of the mug is lost (shown in light gold).";
+    else if (extra > 60) thrNote.textContent = "Too high: the shadow under the mug counts as object (shown in red).";
+    else thrNote.textContent = "Clean: the mug is object, the background and shadow are not.";
+  }
+
+  /* ---------- Step 3: carving a horizontal slice ---------- */
+  var S = 96;
+  var slice = new Uint8Array(S * S);
+  (function () {
+    for (var a = 0; a < S; a++) for (var b = 0; b < S; b++) {
+      var x = (b + 0.5) / S * 2 - 1, z = (a + 0.5) / S * 2 - 1;
+      slice[a * S + b] = inMug(x, -0.02, z) ? 1 : 0;
+    }
+  })();
+  var viewsNote = document.getElementById("viewsNote");
+  function drawStep3(nv) {
+    var ctx = fitCanvas(c3), W = c3.width;
+    var keep = new Uint8Array(S * S).fill(1);
+    var BINS = 160;
+    for (var v = 0; v < nv; v++) {
+      var t = v * Math.PI * 2 / nv + 0.35, c = Math.cos(t), s = Math.sin(t);
+      var occ = new Uint8Array(BINS);
+      for (var i = 0; i < S * S; i++) if (slice[i]) {
+        var x = ((i % S) + 0.5) / S * 2 - 1, z = (Math.floor(i / S) + 0.5) / S * 2 - 1;
+        occ[Math.floor(((x * c - z * s) / 1.5 + 0.5) * BINS)] = 1;
+      }
+      for (var j = 0; j < S * S; j++) if (keep[j]) {
+        var x2 = ((j % S) + 0.5) / S * 2 - 1, z2 = (Math.floor(j / S) + 0.5) / S * 2 - 1;
+        if (!occ[Math.floor(((x2 * c - z2 * s) / 1.5 + 0.5) * BINS)]) keep[j] = 0;
+      }
+    }
+    var img = offCtx.createImageData(S, S), extra = 0, solid = 0;
+    var ink = hexToRgb(tok("--voxel")), paper = hexToRgb(tok("--surface")), gold = hexToRgb(tok("--gold"));
+    for (var k = 0; k < S * S; k++) {
+      var col = keep[k] ? (slice[k] ? ink : gold) : paper;
+      if (keep[k] && !slice[k]) extra++;
+      if (slice[k]) solid++;
+      img.data[k * 4] = col[0]; img.data[k * 4 + 1] = col[1]; img.data[k * 4 + 2] = col[2]; img.data[k * 4 + 3] = 255;
+    }
+    offCtx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(off, 0, 0, S, S, 0, 0, W, W);
+    var pct = Math.round(100 * extra / solid);
+    viewsNote.textContent = "Seen from above: the real slice of the mug in slate, extra material still left in gold (" + pct + "% extra).";
+  }
+
+  var angle = document.getElementById("angle"), thr = document.getElementById("thr"), views = document.getElementById("views");
+  function updatePhoto() {
+    var a = +angle.value;
+    document.getElementById("angleOut").textContent = a + "°";
+    makePhoto(a * Math.PI / 180);
+    drawStep1(a * Math.PI / 180);
+    drawStep2(+thr.value);
+  }
+  angle.addEventListener("input", updatePhoto);
+  thr.addEventListener("input", function () { document.getElementById("thrOut").textContent = thr.value; drawStep2(+thr.value); });
+  views.addEventListener("input", function () { document.getElementById("viewsOut").textContent = views.value; drawStep3(+views.value); });
+  window.addEventListener("resize", function () { drawStep1(+angle.value * Math.PI / 180); drawStep2(+thr.value); drawStep3(+views.value); });
+  updatePhoto();
+  drawStep3(+views.value);
+
+  /* ---------- The flow diagram ---------- */
+  var TEXT = {
+    pi: "<b>Camera and Pi.</b> The Raspberry Pi turns the table, takes a photo, and shrinks it to 128 × 128 pixels before sending it on.",
+    rx: "<b>Receive.</b> Pixels arrive over a serial link and cross from the link's own clock into the FPGA's steady 100 MHz clock.",
+    sil: "<b>Silhouette.</b> Each pixel's brightness is compared with a threshold, so a full-color pixel becomes a single bit: object or background.",
+    buf: "<b>Frame memory.</b> Two photos fit side by side in on-chip memory, so the next photo can arrive while the current one is still in use.",
+    carve: "<b>Carve.</b> For every voxel, the FPGA works out which pixel it lands on. If that pixel is background, the voxel is removed. One voxel every clock tick.",
+    grid: "<b>Voxel block.</b> A 64 × 64 × 64 block of bits holds the shape: 1 where material remains, 0 where it was carved away.",
+    view: "<b>3D view.</b> After the last photo, the Pi reads the whole block back and shows the finished model."
+  };
+  var chips = document.querySelectorAll(".chip"), explain = document.getElementById("explain");
+  function pick(el) {
+    for (var i = 0; i < chips.length; i++) chips[i].setAttribute("aria-pressed", chips[i] === el ? "true" : "false");
+    explain.innerHTML = TEXT[el.getAttribute("data-k")];
+  }
+  for (var i = 0; i < chips.length; i++) {
+    chips[i].addEventListener("click", function () { pick(this); });
+    chips[i].addEventListener("mouseenter", function () { pick(this); });
+    chips[i].addEventListener("focus", function () { pick(this); });
+  }
+  pick(document.querySelector('.chip[data-k="carve"]'));
+})();
+</script>
+</body>
+</html>

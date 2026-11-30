@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>3DScanner data flow</title>
+  <desc>Raspberry Pi sends camera frames over SPI to the FPGA. In the SPI clock domain an SPI slave and an asynchronous FIFO cross into the 100 MHz core domain, where a command parser, silhouette extractor, ping-pong mask buffer, voxel sweeper, projection datapath and voxel grid carve the 3D model. The grid is read back to the Pi through the second BRAM port.</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .fpga { fill: #f4f7f9; stroke: #b9c4cd; }
+    .t { fill: #17212b; font-size: 13px; }
+    .ts { fill: #5a6b7b; font-size: 11px; }
+    .th { fill: #17212b; font-size: 13px; font-weight: 600; }
+    .done { fill: #fbf3e2; stroke: #c7922f; stroke-width: 1.5; }
+    .now { fill: #ffffff; stroke: #c7922f; stroke-width: 1.5; stroke-dasharray: 5 3; }
+    .plan { fill: #ffffff; stroke: #9aa8b4; stroke-width: 1.2; stroke-dasharray: 3 3; }
+    .pi { fill: #e9eef2; stroke: #5a6b7b; stroke-width: 1.2; }
+    .ln { stroke: #5a6b7b; stroke-width: 1.4; fill: none; }
+    .dom { stroke: #9aa8b4; stroke-width: 1; stroke-dasharray: 6 4; }
+    .ar { fill: #5a6b7b; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .fpga { fill: #151c24; stroke: #3a4652; }
+      .t, .th { fill: #e6edf3; }
+      .ts { fill: #9aa8b4; }
+      .done { fill: #2b2210; stroke: #d9a441; }
+      .now { fill: #0d1117; stroke: #d9a441; }
+      .plan { fill: #0d1117; stroke: #5d6b78; }
+      .pi { fill: #1c2530; stroke: #9aa8b4; }
+      .ln { stroke: #9aa8b4; }
+      .dom { stroke: #5d6b78; }
+      .ar { fill: #9aa8b4; }
+    }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 Z" class="ar"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="900" height="400" rx="10"/>
+
+  <!-- Raspberry Pi -->
+  <rect class="pi" x="20" y="125" width="150" height="110" rx="8"/>
+  <text class="th" x="95" y="152" text-anchor="middle">Raspberry Pi 5</text>
+  <text class="ts" x="95" y="174" text-anchor="middle">camera, crop to 128×128</text>
+  <text class="ts" x="95" y="191" text-anchor="middle">turntable motor</text>
+  <text class="ts" x="95" y="208" text-anchor="middle">3D viewer</text>
+
+  <!-- FPGA outline and clock domains -->
+  <rect class="fpga" x="195" y="20" width="685" height="320" rx="10"/>
+  <text class="th" x="210" y="42">Zynq-7020 FPGA</text>
+  <line class="dom" x1="345" y1="52" x2="345" y2="330"/>
+  <text class="ts" x="270" y="66" text-anchor="middle">SPI clock</text>
+  <text class="ts" x="612" y="42" text-anchor="middle">core clock, 100 MHz</text>
+
+  <!-- SPI domain -->
+  <rect class="plan" x="215" y="150" width="110" height="70" rx="6"/>
+  <text class="t" x="270" y="181" text-anchor="middle">SPI slave</text>
+  <text class="ts" x="270" y="198" text-anchor="middle">bytes in and out</text>
+
+  <rect class="plan" x="295" y="78" width="100" height="44" rx="6"/>
+  <text class="t" x="345" y="99" text-anchor="middle">async FIFO</text>
+  <text class="ts" x="345" y="114" text-anchor="middle">clock crossing</text>
+
+  <!-- Core domain -->
+  <rect class="plan" x="415" y="78" width="115" height="44" rx="6"/>
+  <text class="t" x="472" y="99" text-anchor="middle">Command parser</text>
+  <text class="ts" x="472" y="114" text-anchor="middle">pixels, coefficients</text>
+
+  <rect class="done" x="550" y="78" width="130" height="44" rx="6"/>
+  <text class="t" x="615" y="99" text-anchor="middle">Silhouette extractor</text>
+  <text class="ts" x="615" y="114" text-anchor="middle">RGB to mask bit</text>
+
+  <rect class="done" x="700" y="78" width="160" height="44" rx="6"/>
+  <text class="t" x="780" y="99" text-anchor="middle">Mask buffer</text>
+  <text class="ts" x="780" y="114" text-anchor="middle">2 frames, ping-pong BRAM</text>
+
+  <rect class="done" x="550" y="168" width="130" height="44" rx="6"/>
+  <text class="t" x="615" y="189" text-anchor="middle">Projection datapath</text>
+  <text class="ts" x="615" y="204" text-anchor="middle">voxel to pixel, DSP48</text>
+
+  <rect class="now" x="700" y="168" width="160" height="44" rx="6"/>
+  <text class="t" x="780" y="189" text-anchor="middle">Voxel sweeper</text>
+  <text class="ts" x="780" y="204" text-anchor="middle">1 voxel per clock</text>
+
+  <rect class="done" x="700" y="258" width="160" height="44" rx="6"/>
+  <text class="t" x="780" y="279" text-anchor="middle">Voxel grid</text>
+  <text class="ts" x="780" y="294" text-anchor="middle">64³ bits, 8 BRAM banks</text>
+
+  <!-- Connections -->
+  <line class="ln" x1="170" y1="168" x2="213" y2="168" marker-end="url(#a)"/>
+  <line class="ln" x1="215" y1="202" x2="172" y2="202" marker-end="url(#a)"/>
+  <text class="ts" x="192" y="160" text-anchor="middle">frames</text>
+  <text class="ts" x="192" y="218" text-anchor="middle">model</text>
+
+  <path class="ln" d="M270,150 L270,100 L293,100" marker-end="url(#a)"/>
+  <line class="ln" x1="395" y1="100" x2="413" y2="100" marker-end="url(#a)"/>
+  <line class="ln" x1="530" y1="100" x2="548" y2="100" marker-end="url(#a)"/>
+  <line class="ln" x1="680" y1="100" x2="698" y2="100" marker-end="url(#a)"/>
+
+  <path class="ln" d="M472,122 L472,190 L548,190" marker-end="url(#a)"/>
+  <text class="ts" x="478" y="160">coefficients</text>
+
+  <line class="ln" x1="780" y1="122" x2="780" y2="166" marker-end="url(#a)"/>
+  <text class="ts" x="787" y="148">mask bit</text>
+
+  <line class="ln" x1="700" y1="182" x2="682" y2="182" marker-end="url(#a)"/>
+  <line class="ln" x1="680" y1="198" x2="698" y2="198" marker-end="url(#a)"/>
+
+  <line class="ln" x1="780" y1="212" x2="780" y2="256" marker-end="url(#a)"/>
+  <text class="ts" x="787" y="238">carve</text>
+
+  <path class="ln" d="M700,280 L270,280 L270,222" marker-end="url(#a)"/>
+  <text class="ts" x="500" y="273" text-anchor="middle">grid readback, second BRAM port on the SPI clock</text>
+
+  <!-- Legend -->
+  <rect class="done" x="210" y="360" width="22" height="14" rx="3"/>
+  <text class="ts" x="240" y="371">verified and synthesized</text>
+  <rect class="now" x="400" y="360" width="22" height="14" rx="3"/>
+  <text class="ts" x="430" y="371">in progress</text>
+  <rect class="plan" x="530" y="360" width="22" height="14" rx="3"/>
+  <text class="ts" x="560" y="371">planned</text>
+</svg>
