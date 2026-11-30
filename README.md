@@ -2,7 +2,7 @@
 
 An FPGA hardware accelerator that builds 3D models of real objects by **space carving**: a camera photographs an object on a turntable, each photo becomes a silhouette, and the FPGA carves a 64×64×64 voxel block down to the object's shape, one voxel per clock at 100 MHz.
 
-**[Interactive project page](https://jonathan-moradi.github.io/3DScanner/)**: the idea, with animations.
+<p align="center"><img src="docs/img/carving.gif" alt="A voxel block on a turntable is carved into the shape of a mug, one camera view at a time" width="520"></p>
 
 > **Status: work in progress.** Phase 1 (FPGA design in simulation and synthesis): 4 of 10 modules verified and synthesized. See the [roadmap](#roadmap).
 
@@ -100,7 +100,7 @@ Each module has a self-checking Verilog testbench, run in the Vivado simulator (
 rtl/          synthesizable Verilog
 tb/           self-checking testbenches
 constraints/  timing constraints
-docs/         diagram and the project page
+docs/         diagram and animation
 ```
 
 ## Simulate a module

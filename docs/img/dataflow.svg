@@ -14,6 +14,8 @@
     .ln { stroke: #5a6b7b; stroke-width: 1.4; fill: none; }
     .dom { stroke: #9aa8b4; stroke-width: 1; stroke-dasharray: 6 4; }
     .ar { fill: #5a6b7b; }
+    .pulse { fill: #2a8c9a; }
+    .pulse2 { fill: #c7922f; }
     @media (prefers-color-scheme: dark) {
       .bg { fill: #0d1117; }
       .fpga { fill: #151c24; stroke: #3a4652; }
@@ -26,6 +28,8 @@
       .ln { stroke: #9aa8b4; }
       .dom { stroke: #5d6b78; }
       .ar { fill: #9aa8b4; }
+      .pulse { fill: #4fb3c1; }
+      .pulse2 { fill: #d9a441; }
     }
   </style>
   <defs>
@@ -49,6 +53,22 @@
   <line class="dom" x1="345" y1="52" x2="345" y2="330"/>
   <text class="ts" x="270" y="66" text-anchor="middle">SPI clock</text>
   <text class="ts" x="612" y="42" text-anchor="middle">core clock, 100 MHz</text>
+
+  <!-- Moving pulses (drawn under the blocks, so they pass through them) -->
+  <path id="jr" d="M170,168 L270,185 L270,100 L345,100 L780,100 L780,190 L780,280 L270,280 L270,202 L170,202" fill="none" stroke="none"/>
+  <path id="cf" d="M472,100 L472,190 L615,190" fill="none" stroke="none"/>
+  <path id="lp" d="M780,190 L615,190 L780,190" fill="none" stroke="none"/>
+  <circle class="pulse" r="4"><animateMotion dur="7.2s" begin="0.0s" repeatCount="indefinite" rotate="auto"><mpath href="#jr"/></animateMotion></circle>
+  <circle class="pulse" r="4"><animateMotion dur="7.2s" begin="-1.2s" repeatCount="indefinite" rotate="auto"><mpath href="#jr"/></animateMotion></circle>
+  <circle class="pulse" r="4"><animateMotion dur="7.2s" begin="-2.4s" repeatCount="indefinite" rotate="auto"><mpath href="#jr"/></animateMotion></circle>
+  <circle class="pulse" r="4"><animateMotion dur="7.2s" begin="-3.6s" repeatCount="indefinite" rotate="auto"><mpath href="#jr"/></animateMotion></circle>
+  <circle class="pulse" r="4"><animateMotion dur="7.2s" begin="-4.8s" repeatCount="indefinite" rotate="auto"><mpath href="#jr"/></animateMotion></circle>
+  <circle class="pulse" r="4"><animateMotion dur="7.2s" begin="-6.0s" repeatCount="indefinite" rotate="auto"><mpath href="#jr"/></animateMotion></circle>
+  <circle class="pulse2" r="3.5"><animateMotion dur="3s" begin="0.0s" repeatCount="indefinite"><mpath href="#cf"/></animateMotion></circle>
+  <circle class="pulse2" r="3.5"><animateMotion dur="3s" begin="-1.5s" repeatCount="indefinite"><mpath href="#cf"/></animateMotion></circle>
+  <circle class="pulse" r="3.5"><animateMotion dur="1.2s" begin="0.0s" repeatCount="indefinite"><mpath href="#lp"/></animateMotion></circle>
+  <circle class="pulse" r="3.5"><animateMotion dur="1.2s" begin="-0.4s" repeatCount="indefinite"><mpath href="#lp"/></animateMotion></circle>
+  <circle class="pulse" r="3.5"><animateMotion dur="1.2s" begin="-0.8s" repeatCount="indefinite"><mpath href="#lp"/></animateMotion></circle>
 
   <!-- SPI domain -->
   <rect class="plan" x="215" y="150" width="110" height="70" rx="6"/>
