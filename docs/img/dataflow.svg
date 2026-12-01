@@ -96,7 +96,7 @@
   <text class="t" x="615" y="189" text-anchor="middle">Projection datapath</text>
   <text class="ts" x="615" y="204" text-anchor="middle">voxel to pixel, DSP48</text>
 
-  <rect class="now" x="700" y="168" width="160" height="44" rx="6"/>
+  <rect class="done" x="700" y="168" width="160" height="44" rx="6"/>
   <text class="t" x="780" y="189" text-anchor="middle">Voxel sweeper</text>
   <text class="ts" x="780" y="204" text-anchor="middle">1 voxel per clock</text>
 

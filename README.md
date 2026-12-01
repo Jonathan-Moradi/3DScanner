@@ -30,7 +30,7 @@ An FPGA hardware accelerator that builds 3D models of real objects by **space ca
 | 2 | [`mask_buffer`](rtl/mask_buffer.v) | Two 128×128 frames in one block RAM (ping-pong), so a new frame never overwrites the one being carved | ✅ Verified, synthesized |
 | 3 | [`projection_datapath`](rtl/projection_datapath.v) | Voxel (i, j, k) to pixel (u, v): fixed-point projection with camera tilt, 4-stage pipeline | ✅ Verified, synthesized |
 | 4 | [`voxel_grid`](rtl/voxel_grid.v) | 64³ voxel block in 8 BRAM banks: 1-voxel writes on the core clock, 8-voxel reads on the SPI clock | ✅ Verified, synthesized |
-| 5 | `voxel_sweeper` | Walks all voxels, aligns the pipeline, decides carve or keep | 🔄 In progress |
+| 5 | [`voxel_sweeper`](rtl/voxel_sweeper.v) | Walks all voxels, aligns the pipeline, decides carve or keep | ✅ Verified, synthesized |
 | 6 | `async_fifo` | Gray-code FIFO from the SPI clock into the core clock | Planned |
 | 7 | `spi_slave` | SPI mode 0 slave, byte in and byte out | Planned |
 | 8 | `cmd_parser` | Commands, configuration and per-frame coefficients | Planned |
@@ -47,7 +47,8 @@ Synthesis on `xc7z020clg400-2`, out-of-context, 100 MHz clock constraint. All nu
 | `mask_buffer` | 55 | 19 | 1 | 0 | +7.035 ns |
 | `projection_datapath` | 25 | 37 | 0 | 7 | +5.300 ns |
 | `voxel_grid` | 44 | 16 | 8 | 0 | +7.502 ns |
-| **Total so far** | **145** | **85** | **9** | **7** | |
+| `voxel_sweeper` | 22 | 84 | 0 | 0 | +6.928 ns |
+| **Total so far** | **167** | **169** | **9** | **7** | |
 | *Available on the device* | *53,200* | *106,400* | *140* | *220* | |
 
 **Speed**
@@ -69,6 +70,7 @@ Each module has a self-checking Verilog testbench, run in the Vivado simulator (
 | `mask_buffer` | Full frames written and read back, one frame written while the other is read, both banks full, a dropped frame, a new frame starting mid-frame, clear | Passed |
 | `projection_datapath` | Hand-checkable cases, every voxel of one view, samples from all 18 views, rounding at the image edges, extreme coefficients | Passed, 301,677 voxels |
 | `voxel_grid` | Clear, single-voxel addressing, a carved sphere read back in full, reading on a separate slower clock, reset during a clear | Passed |
+| `voxel_sweeper` | Wired to the real modules 2–4: one view and two back-to-back views checked voxel by voxel, start held off during a grid clear, reset mid-sweep | Passed |
 
 ## Roadmap
 
@@ -79,8 +81,8 @@ Each module has a self-checking Verilog testbench, run in the Vivado simulator (
 - [x] Mask buffer
 - [x] Projection datapath
 - [x] Voxel grid
-- [ ] Voxel sweeper *(in progress)*
-- [ ] **Milestone A:** the 3D core end to end in simulation, carved model exported as a 3D file
+- [x] Voxel sweeper
+- [ ] **Milestone A** *(next)*: the 3D core end to end in simulation, carved model exported as a 3D file
 - [ ] SPI slave, async FIFO and command parser
 - [ ] **Milestone B:** the full design, with the testbench acting as the Raspberry Pi
 - [ ] Top level, pin constraints, implementation and timing closure
