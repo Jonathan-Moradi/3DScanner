@@ -71,7 +71,7 @@
   <circle class="pulse" r="3.5"><animateMotion dur="1.2s" begin="-0.8s" repeatCount="indefinite"><mpath href="#lp"/></animateMotion></circle>
 
   <!-- SPI domain -->
-  <rect class="plan" x="215" y="150" width="110" height="70" rx="6"/>
+  <rect class="done" x="215" y="150" width="110" height="70" rx="6"/>
   <text class="t" x="270" y="181" text-anchor="middle">SPI slave</text>
   <text class="ts" x="270" y="198" text-anchor="middle">bytes in and out</text>
 

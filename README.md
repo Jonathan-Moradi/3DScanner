@@ -33,7 +33,7 @@ An FPGA hardware accelerator that builds 3D models of real objects by **space ca
 | 5 | [`voxel_sweeper`](rtl/voxel_sweeper.v) | Walks all voxels, aligns the pipeline, decides carve or keep | ✅ Verified, synthesized |
 | – | [`scanner_core`](rtl/scanner_core.v) | Modules 1–5 wired together: the full 3D core | ✅ Verified, synthesized |
 | 6 | [`async_fifo`](rtl/async_fifo.v) | 16-byte FIFO from the SPI clock into the core clock: Gray-code pointers, 2-flop synchronizers, show-ahead reads | ✅ Verified, synthesized |
-| 7 | `spi_slave` | SPI mode 0 slave, byte in and byte out | Planned |
+| 7 | [`spi_slave`](rtl/spi_slave.v) | SPI mode 0 slave on the Pi's clock: receives commands and frames, answers status and grid reads, synchronizes the core's status bits | ✅ Verified, synthesized |
 | 8 | `cmd_parser` | Commands, configuration and per-frame coefficients | Planned |
 | 9 | `scanner_top` | Integration of modules 1–8 | Planned |
 | 10 | `board_top` | Clock generation, reset synchronizer, pins, implementation | Planned |
@@ -51,6 +51,7 @@ Synthesis on `xc7z020clg400-2`, out-of-context, 100 MHz clock constraint. All nu
 | `voxel_sweeper` | 22 | 84 | 0 | 0 | +6.928 ns |
 | **`scanner_core`** (modules 1–5 together) | **160** | **133** | **9** | **7** | **+5.300 ns** |
 | `async_fifo` | 28 | 40 | 0 | 0 | +7.525 ns |
+| `spi_slave` | 21 | 44 | 0 | 0 | +18.195 ns (at 25 MHz SCLK) |
 | *Available on the device* | *53,200* | *106,400* | *140* | *220* | |
 
 **Speed**
@@ -75,6 +76,7 @@ Each module has a self-checking Verilog testbench, run in the Vivado simulator (
 | `voxel_sweeper` | Wired to the real modules 2–4: one view and two back-to-back views checked voxel by voxel, start held off during a grid clear, reset mid-sweep | Passed |
 | `scanner_core` | Full 18-view scans of three synthetic objects (a mug, an upright ring, an off-center sphere): the carved grid is compared voxel by voxel with a reference model, no real voxel may be lost, and the result is exported as a `.ply` 3D file | Passed |
 | `async_fifo` | Three clock ratios (slow writer, slow reader, nearly equal clocks): random traffic with every byte checked in order on every read clock, filling to full, draining to empty, reset during traffic; written so the result is identical in every simulator. Clock-crossing report (Vivado `report_cdc`): all 10 crossings safe | Passed |
+| `spi_slave` | The testbench acts as the Raspberry Pi at 10 and 25 MHz: forwarded commands checked byte by byte, all 16 status values, a full 32,768-byte grid read, chip select released mid-byte, back-to-back transactions, reset during a transfer, and MISO only changing on the falling edge | Passed |
 
 ## Roadmap
 
@@ -88,7 +90,8 @@ Each module has a self-checking Verilog testbench, run in the Vivado simulator (
 - [x] Voxel sweeper
 - [x] **Milestone A:** the 3D core end to end in simulation, carved model exported as a 3D file
 - [x] Async FIFO (clock-domain crossing)
-- [ ] SPI slave and command parser *(next)*
+- [x] SPI slave
+- [ ] Command parser *(next)*
 - [ ] **Milestone B:** the full design, with the testbench acting as the Raspberry Pi
 - [ ] Top level, pin constraints, implementation and timing closure
 
