@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
   <title>3DScanner data flow</title>
-  <desc>Raspberry Pi sends camera frames over SPI to the FPGA. In the SPI clock domain an SPI slave and an asynchronous FIFO cross into the 100 MHz core domain, where a command parser, silhouette extractor, ping-pong mask buffer, voxel sweeper, projection datapath and voxel grid carve the 3D model. The grid is read back to the Pi through the second BRAM port.</desc>
+  <desc>Raspberry Pi sends camera frames over SPI to the FPGA. In the SPI clock domain an SPI slave and an asynchronous FIFO cross into the 100 MHz core domain, where a command decoder, silhouette extractor, ping-pong mask buffer, voxel sweeper, projection datapath and voxel grid carve the 3D model. The grid is read back to the Pi through the second BRAM port.</desc>
   <style>
     .bg { fill: #ffffff; }
     .fpga { fill: #f4f7f9; stroke: #b9c4cd; }
@@ -80,8 +80,8 @@
   <text class="ts" x="345" y="114" text-anchor="middle">clock crossing</text>
 
   <!-- Core domain -->
-  <rect class="plan" x="415" y="78" width="115" height="44" rx="6"/>
-  <text class="t" x="472" y="99" text-anchor="middle">Command parser</text>
+  <rect class="done" x="415" y="78" width="115" height="44" rx="6"/>
+  <text class="t" x="472" y="99" text-anchor="middle">Command decoder</text>
   <text class="ts" x="472" y="114" text-anchor="middle">pixels, coefficients</text>
 
   <rect class="done" x="550" y="78" width="130" height="44" rx="6"/>
