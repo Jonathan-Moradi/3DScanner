@@ -35,7 +35,7 @@ An FPGA hardware accelerator that builds 3D models of real objects by **space ca
 | 6 | [`async_fifo`](rtl/async_fifo.v) | 16-byte FIFO from the SPI clock into the core clock: Gray-code pointers, 2-flop synchronizers, show-ahead reads | ✅ Verified, synthesized |
 | 7 | [`spi_slave`](rtl/spi_slave.v) | SPI mode 0 slave on the Pi's clock: receives commands and frames, answers status and grid reads, synchronizes the core's status bits | ✅ Verified, synthesized |
 | 8 | [`cmd_decoder`](rtl/cmd_decoder.v) | Turns the Pi's packets into pixels, per-view coefficients (double-buffered) and scan commands; packets framed by chip select, errors flagged for a rescan | ✅ Verified, synthesized |
-| 9 | `scanner_top` | Integration of modules 1–8 | Planned |
+| 9 | [`scanner_top`](rtl/scanner_top.v) | The full design: SPI link, clock crossing, command decoder and 3D core wired together, plus status and running / finished / error indicators | ✅ Verified, synthesized |
 | 10 | `board_top` | Clock generation, reset synchronizer, pins, implementation | Planned |
 
 ## Results
@@ -53,6 +53,7 @@ Synthesis on `xc7z020clg400-2`, out-of-context, 100 MHz clock constraint. All nu
 | `async_fifo` | 28 | 40 | 0 | 0 | +7.525 ns |
 | `spi_slave` | 21 | 44 | 0 | 0 | +18.195 ns (at 25 MHz SCLK) |
 | `cmd_decoder` | 218 | 543 | 0 | 0 | +6.929 ns |
+| **`scanner_top`** (the full design) | **432** | **762** | **9** | **7** | **+4.884 ns** |
 | *Available on the device* | *53,200* | *106,400* | *140* | *220* | |
 
 **Speed**
@@ -79,6 +80,7 @@ Each module has a self-checking Verilog testbench, run in the Vivado simulator (
 | `async_fifo` | Three clock ratios (slow writer, slow reader, nearly equal clocks): random traffic with every byte checked in order on every read clock, filling to full, draining to empty, reset during traffic; written so the result is identical in every simulator. Clock-crossing report (Vivado `report_cdc`): all 10 crossings safe | Passed |
 | `spi_slave` | The testbench acts as the Raspberry Pi at 10 and 25 MHz: forwarded commands checked byte by byte, all 16 status values, a full 32,768-byte grid read, chip select released mid-byte, back-to-back transactions, reset during a transfer, and MISO only changing on the falling edge | Passed |
 | `cmd_decoder` | Every command and every output: full frames pixel by pixel, both coefficient sets including minimum and maximum values, START_SCAN waiting for the core to be idle, frames cut short, packets too long, unknown commands, empty packets, a reset mid-frame; written so the result is identical in every simulator | Passed |
+| `scanner_top` | A complete scan with the testbench acting as the Raspberry Pi, bit by bit over SPI: 18 photos sent, the model carved, read back and compared voxel by voxel with the reference model (0 differences), then exported as a `.ply` 3D file. Also a bad command, a grid read cut off at the last byte, a forced overflow and a second scan start. Clock crossings (Vivado `report_cdc`): every path between the two clocks reviewed and constrained | Passed |
 
 ## Roadmap
 
@@ -94,8 +96,8 @@ Each module has a self-checking Verilog testbench, run in the Vivado simulator (
 - [x] Async FIFO (clock-domain crossing)
 - [x] SPI slave
 - [x] Command decoder
-- [ ] **Milestone B** *(next)*: the full design, with the testbench acting as the Raspberry Pi
-- [ ] Top level, pin constraints, implementation and timing closure
+- [x] **Milestone B:** the full design, with the testbench acting as the Raspberry Pi
+- [ ] Board top level *(next)*: clock generation, pin constraints, implementation and timing closure
 
 **Phase 2: Hardware**
 
