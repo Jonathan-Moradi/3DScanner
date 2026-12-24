@@ -36,11 +36,11 @@ An FPGA hardware accelerator that builds 3D models of real objects by **space ca
 | 7 | [`spi_slave`](rtl/spi_slave.v) | SPI mode 0 slave on the Pi's clock: receives commands and frames, answers status and grid reads, synchronizes the core's status bits | ✅ Verified, synthesized |
 | 8 | [`cmd_decoder`](rtl/cmd_decoder.v) | Turns the Pi's packets into pixels, per-view coefficients (double-buffered) and scan commands; packets framed by chip select, errors flagged for a rescan | ✅ Verified, synthesized |
 | 9 | [`scanner_top`](rtl/scanner_top.v) | The full design: SPI link, clock crossing, command decoder and 3D core wired together, plus status and running / finished / error indicators | ✅ Verified, synthesized |
-| 10 | `board_top` | Clock generation, reset synchronizer, pins, implementation | Planned |
+| 10 | [`board_top`](rtl/board_top.v) | The board level: 100 MHz clock from the 50 MHz oscillator (MMCM), reset, SPI pins, status and heartbeat LEDs | ✅ Verified, implemented, running on the board |
 
 ## Results
 
-Synthesis on `xc7z020clg400-2`, out-of-context, 100 MHz clock constraint. All numbers are from Vivado reports.
+Synthesis on `xc7z020clg400-2`, out-of-context, 100 MHz clock constraint. `board_top` is the exception: its numbers are after place and route, with the real pins. All numbers are from Vivado reports.
 
 | Module | LUT | FF | BRAM | DSP48E1 | WNS at 100 MHz |
 |---|---:|---:|---:|---:|---:|
@@ -54,6 +54,7 @@ Synthesis on `xc7z020clg400-2`, out-of-context, 100 MHz clock constraint. All nu
 | `spi_slave` | 21 | 44 | 0 | 0 | +18.195 ns (at 25 MHz SCLK) |
 | `cmd_decoder` | 218 | 543 | 0 | 0 | +6.929 ns |
 | **`scanner_top`** (the full design) | **432** | **762** | **9** | **7** | **+4.884 ns** |
+| **`board_top`** (after place and route) | **329** | **794** | **9** | **7** | **+2.687 ns** |
 | *Available on the device* | *53,200* | *106,400* | *140* | *220* | |
 
 **Speed**
@@ -81,6 +82,7 @@ Each module has a self-checking Verilog testbench, run in the Vivado simulator (
 | `spi_slave` | The testbench acts as the Raspberry Pi at 10 and 25 MHz: forwarded commands checked byte by byte, all 16 status values, a full 32,768-byte grid read, chip select released mid-byte, back-to-back transactions, reset during a transfer, and MISO only changing on the falling edge | Passed |
 | `cmd_decoder` | Every command and every output: full frames pixel by pixel, both coefficient sets including minimum and maximum values, START_SCAN waiting for the core to be idle, frames cut short, packets too long, unknown commands, empty packets, a reset mid-frame; written so the result is identical in every simulator | Passed |
 | `scanner_top` | A complete scan with the testbench acting as the Raspberry Pi, bit by bit over SPI: 18 photos sent, the model carved, read back and compared voxel by voxel with the reference model (0 differences), then exported as a `.ply` 3D file. Also a bad command, a grid read cut off at the last byte, a forced overflow and a second scan start. Clock crossings (Vivado `report_cdc`): every path between the two clocks reviewed and constrained | Passed |
+| `board_top` | Simulated with the Xilinx clock model: 100 MHz clock, reset held until the clock is stable, reset button, all LED patterns, status byte through the pins, MISO released when chip select is high. **On the board:** programmed over JTAG; heartbeat LED at the expected rate (15 blinks in 10 s), reset button and idle state correct | Passed |
 
 ## Roadmap
 
@@ -97,12 +99,13 @@ Each module has a self-checking Verilog testbench, run in the Vivado simulator (
 - [x] SPI slave
 - [x] Command decoder
 - [x] **Milestone B:** the full design, with the testbench acting as the Raspberry Pi
-- [ ] Board top level *(next)*: clock generation, pin constraints, implementation and timing closure
+- [x] Board top level: clock generation, pin constraints, implementation and timing closure
 
 **Phase 2: Hardware**
 
-- [ ] Board bring-up on the Z7-Lite
-- [ ] Raspberry Pi camera bridge and SPI link
+- [x] First bitstream running on the Z7-Lite (clock, reset, LEDs)
+- [ ] Raspberry Pi SPI link *(next)*
+- [ ] Raspberry Pi camera bridge
 - [ ] Turntable with a stepper motor
 - [ ] First live scan
 
