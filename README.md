@@ -78,6 +78,23 @@ A Raspberry Pi 5 sent the 18 synthetic mug photos from the `scanner_top` testben
 
 The wiring was first checked with 120 photo-sized packets of random data at 1 to 10 MHz, with no errors ([`pi/link_test.py`](pi/link_test.py)). On jumper wires the Pi's default pin drive disturbed the chip select line, so both programs set the gentlest drive strength, and the wires are kept apart.
 
+**First scan of a real object**
+
+A 5 × 5 × 3 cm plastic box, photographed by the Pi camera from its four sides and turned by hand, then carved by the FPGA ([`pi/box_scan.py`](pi/box_scan.py)).
+
+![Photo of the box, its outline, and the 3D model carved by the FPGA](docs/img/box_scan.png)
+
+| | |
+|---|---|
+| Photos | 4, one per side |
+| Send and carve | 0.16 s at 10 MHz |
+| Read the model | 27 ms |
+| Voxels in the model | 70,137 |
+| Different from the same carving in software | 0 of 262,144 |
+| Model size, scaled to the box's 5 cm width | 5.2 × 5.2 × 3.4 cm |
+
+The box has a clear lid and stood in front of a light wall, so brightness alone could not separate it from the background. For this scan the Pi found the outlines with OpenCV and the FPGA did the carving. The camera was also close enough to see the top of the lid, which makes the model slightly too tall and slopes the lid's edges.
+
 ## Verification
 
 Each module has a self-checking Verilog testbench, run in the Vivado simulator (xsim). The testbench drives the module, works out the expected output itself, compares every result automatically and ends with `TEST PASSED` or `TEST FAILED`.
@@ -118,7 +135,8 @@ Each module has a self-checking Verilog testbench, run in the Vivado simulator (
 - [x] First bitstream running on the Z7-Lite (clock, reset, LEDs)
 - [x] Starts from the on-board flash at power-up, no PC needed ([how it boots](boot/README.md))
 - [x] Raspberry Pi SPI link: full scan on the board, identical to the simulation
-- [ ] Raspberry Pi camera bridge *(next)*
+- [x] First scan of a real object: 4 camera photos, turned by hand
+- [ ] Full scan from the camera: more angles, plain background, outline found by the FPGA *(next)*
 - [ ] Turntable with a stepper motor
 - [ ] First live scan
 
@@ -130,7 +148,7 @@ tb/           self-checking testbenches
 constraints/  timing constraints
 pi/           Raspberry Pi programs (Python)
 boot/         starting from the on-board flash
-docs/         diagram and animation
+docs/         images
 ```
 
 ## Simulate a module
