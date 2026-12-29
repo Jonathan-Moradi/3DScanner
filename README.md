@@ -59,12 +59,24 @@ Synthesis on `xc7z020clg400-2`, out-of-context, 100 MHz clock constraint. `board
 
 **Speed**
 
-| | Estimated time | Basis |
+| | Time | Basis |
 |---|---|---|
 | Carving one view (262,144 voxels) | 2.6 ms | 1 voxel per clock at 100 MHz |
-| Sending one frame over SPI | ~40 ms | 49 KB at 10 MHz |
-| Turning, settling and capturing per view | ~0.7 s | Stepper motor |
-| Full scan, 18 views | ~13–15 s | The motor sets the pace; the FPGA is busy about 0.5% of the time |
+| Sending one frame over SPI | 41 ms | Measured on the board, 49 KB at 10 MHz |
+| Reading the finished model | 27 ms | Measured on the board, 32 KB at 10 MHz |
+| Turning, settling and capturing per view | ~0.7 s | Estimate, stepper motor |
+| Full scan, 18 views | ~13–15 s | Estimate. The motor sets the pace; the FPGA is busy about 0.5% of the time |
+
+**First scan on real hardware**
+
+A Raspberry Pi 5 sent the 18 synthetic mug photos from the `scanner_top` testbench to the board over SPI and read the model back ([`pi/scan_test.py`](pi/scan_test.py)).
+
+| SPI clock | Send and carve 18 views | Read the model | Voxels left | Different from simulation |
+|---|---:|---:|---:|---:|
+| 5 MHz | 1.44 s | 53 ms | 37,910 | 0 of 262,144 |
+| 10 MHz | 0.74 s | 27 ms | 37,910 | 0 of 262,144 |
+
+The wiring was first checked with 120 photo-sized packets of random data at 1 to 10 MHz, with no errors ([`pi/link_test.py`](pi/link_test.py)). On jumper wires the Pi's default pin drive disturbed the chip select line, so both programs set the gentlest drive strength, and the wires are kept apart.
 
 ## Verification
 
@@ -82,7 +94,7 @@ Each module has a self-checking Verilog testbench, run in the Vivado simulator (
 | `spi_slave` | The testbench acts as the Raspberry Pi at 10 and 25 MHz: forwarded commands checked byte by byte, all 16 status values, a full 32,768-byte grid read, chip select released mid-byte, back-to-back transactions, reset during a transfer, and MISO only changing on the falling edge | Passed |
 | `cmd_decoder` | Every command and every output: full frames pixel by pixel, both coefficient sets including minimum and maximum values, START_SCAN waiting for the core to be idle, frames cut short, packets too long, unknown commands, empty packets, a reset mid-frame; written so the result is identical in every simulator | Passed |
 | `scanner_top` | A complete scan with the testbench acting as the Raspberry Pi, bit by bit over SPI: 18 photos sent, the model carved, read back and compared voxel by voxel with the reference model (0 differences), then exported as a `.ply` 3D file. Also a bad command, a grid read cut off at the last byte, a forced overflow and a second scan start. Clock crossings (Vivado `report_cdc`): every path between the two clocks reviewed and constrained | Passed |
-| `board_top` | Simulated with the Xilinx clock model: 100 MHz clock, reset held until the clock is stable, reset button, all LED patterns, status byte through the pins, MISO released when chip select is high. **On the board:** programmed over JTAG; heartbeat LED at the expected rate (15 blinks in 10 s), reset button and idle state correct | Passed |
+| `board_top` | Simulated with the Xilinx clock model: 100 MHz clock, reset held until the clock is stable, reset button, all LED patterns, status byte through the pins, MISO released when chip select is high. **On the board:** programmed over JTAG; heartbeat LED at the expected rate (15 blinks in 10 s), reset button and idle state correct; boots from its own flash; full 18-view scans over SPI match the simulation voxel for voxel | Passed |
 
 ## Roadmap
 
@@ -104,8 +116,9 @@ Each module has a self-checking Verilog testbench, run in the Vivado simulator (
 **Phase 2: Hardware**
 
 - [x] First bitstream running on the Z7-Lite (clock, reset, LEDs)
-- [ ] Raspberry Pi SPI link *(next)*
-- [ ] Raspberry Pi camera bridge
+- [x] Starts from the on-board flash at power-up, no PC needed ([how it boots](boot/README.md))
+- [x] Raspberry Pi SPI link: full scan on the board, identical to the simulation
+- [ ] Raspberry Pi camera bridge *(next)*
 - [ ] Turntable with a stepper motor
 - [ ] First live scan
 
@@ -115,6 +128,8 @@ Each module has a self-checking Verilog testbench, run in the Vivado simulator (
 rtl/          synthesizable Verilog
 tb/           self-checking testbenches
 constraints/  timing constraints
+pi/           Raspberry Pi programs (Python)
+boot/         starting from the on-board flash
 docs/         diagram and animation
 ```
 
