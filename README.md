@@ -22,6 +22,9 @@ An FPGA hardware accelerator that builds 3D models of real objects by **space ca
 | **Language and tools** | Verilog-2001, AMD Vivado (synthesis, xsim), Icarus Verilog |
 | **Clocks** | 100 MHz core, SPI in its own clock domain |
 
+<p align="center"><img src="docs/img/setup.jpg" alt="The Raspberry Pi 5 with its camera, wired to the Z7-Lite FPGA board, with the scanned box behind them" width="640"></p>
+<p align="center"><em>The prototype: Raspberry Pi 5 and camera (left), Z7-Lite FPGA board (right), and the first scanned object behind them.</em></p>
+
 ## Modules
 
 | # | Module | What it does | Status |
