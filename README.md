@@ -84,6 +84,8 @@ A 5 × 5 × 3 cm plastic box, photographed by the Pi camera from its four sides 
 
 ![Photo of the box, its outline, and the 3D model carved by the FPGA](docs/img/box_scan.png)
 
+**[Open the scanned model in 3D](docs/box_scan.stl)** (GitHub shows it in an interactive viewer)
+
 | | |
 |---|---|
 | Photos | 4, one per side |
@@ -148,7 +150,7 @@ tb/           self-checking testbenches
 constraints/  timing constraints
 pi/           Raspberry Pi programs (Python)
 boot/         starting from the on-board flash
-docs/         images
+docs/         images and the scanned model
 ```
 
 ## Simulate a module
