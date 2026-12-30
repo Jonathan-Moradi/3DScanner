@@ -1,6 +1,8 @@
 # 3DScanner
 
-An FPGA hardware accelerator that builds 3D models of real objects by **space carving**: a camera photographs an object on a turntable, each photo becomes a silhouette, and the FPGA carves a 64×64×64 voxel block down to the object's shape, one voxel per clock at 100 MHz.
+An FPGA hardware accelerator that builds 3D models of real objects by **space carving**: photos taken around an object become silhouettes, and the FPGA carves a 64×64×64 voxel block down to the object's shape, one voxel per clock at 100 MHz.
+
+It works on real hardware today: **take 4 photos with a phone, and a web app on the Raspberry Pi returns a 3D model** carved by the FPGA, ready to download.
 
 <p align="center"><img src="docs/img/carving.gif" alt="A voxel block on a turntable is carved into the shape of a mug, one camera view at a time" width="520"></p>
 
@@ -8,10 +10,11 @@ An FPGA hardware accelerator that builds 3D models of real objects by **space ca
 
 ## How it works
 
-1. **Capture.** A Raspberry Pi 5 photographs the object at 18 turntable angles (every 20°), crops the center of the image and scales it to 128×128.
-2. **Silhouette.** The FPGA turns each pixel into one bit: object or background.
-3. **Carve.** For every voxel in a 64³ block, the FPGA computes where it lands in the photo. If that pixel is background, the voxel cannot be part of the object and is removed.
-4. **Result.** After all angles, the voxels that remain form the object's shape (its visual hull). The Pi reads the block back and displays it.
+1. **Capture.** Four photos around the object, from a phone or from the Raspberry Pi's own camera. A turntable that takes 18 photos by itself is planned.
+2. **Outline.** The Pi finds the object in each photo with a ready-made AI model, works out how the camera was held, and sends the FPGA a 128×128 picture with five projection coefficients per photo.
+3. **Silhouette.** The FPGA turns each pixel into one bit: object or background.
+4. **Carve.** For every voxel in a 64³ block, the FPGA computes where it lands in the photo. If that pixel is background, the voxel cannot be part of the object and is removed.
+5. **Result.** After all photos, the voxels that remain form the object's shape (its visual hull). The Pi reads the block back, shows it and saves it as a 3D file.
 
 ![Data flow](docs/img/dataflow.svg)
 
@@ -24,6 +27,23 @@ An FPGA hardware accelerator that builds 3D models of real objects by **space ca
 
 <p align="center"><img src="docs/img/setup.jpg" alt="The Raspberry Pi 5 with its camera, wired to the Z7-Lite FPGA board, with the scanned box behind them" width="640"></p>
 <p align="center"><em>The prototype: Raspberry Pi 5 and camera (left), Z7-Lite FPGA board (right), and the first scanned object behind them.</em></p>
+
+## The scanner app
+
+A web app that runs on the Pi and opens in the browser of a phone or a PC ([`pi/app`](pi/app)). It starts with the Pi, and the FPGA loads its design from its own flash, so a scan needs no PC tools.
+
+![Checking the outlines of four photos, and the finished model with its report](docs/img/app_pc.png)
+
+- **Guided photos:** a view from above shows where to stand, and the live camera view gives placement advice.
+- **Nothing is carved before it is checked:** all outlines are shown first. A wrong one can be traced with a pen, and the line snaps to the real edge.
+- **Rough sizes are enough:** the app corrects the typed size and the camera angle until the four outlines agree with each other.
+- **Every build is checked:** the FPGA's result is compared voxel by voxel with the same carving in software.
+- **Export** as STL, 3MF, OBJ, PLY or GLB. Past scans can be reopened and changed.
+- **Self-test:** the FPGA builds a simulated mug, and all 262,144 voxels must match.
+
+![On a phone: scanner ready, the photo guide, and tracing an outline](docs/img/app_phone.png)
+
+Built with ready-made parts: [NiceGUI](https://nicegui.io) for the screens, [ISNet](https://github.com/xuebinqin/DIS) and [U²-Net](https://github.com/xuebinqin/U-2-Net) for the outlines, [MobileSAM](https://github.com/ChaoningZhang/MobileSAM) for snapping to edges, and [trimesh](https://trimesh.org) for the file types.
 
 ## Modules
 
@@ -100,6 +120,30 @@ A 5 × 5 × 3 cm plastic box, photographed by the Pi camera from its four sides 
 
 The box has a clear lid and stood in front of a light wall, so brightness alone could not separate it from the background. For this scan the Pi found the outlines with OpenCV and the FPGA did the carving. The camera was also close enough to see the top of the lid, which makes the model slightly too tall and slopes the lid's edges.
 
+**Scan from four phone photos**
+
+The same box, photographed by hand with a phone: front, right corner, right side and back corner. The Pi found the outlines by itself, and one general program ([`pi/app/scan.py`](pi/app/scan.py)) handled the rest.
+
+**[Open the scanned model in 3D](docs/phone_scan.stl)**
+
+| | |
+|---|---|
+| Photos | 4, hand-held ([`pi/photos`](pi/photos)) |
+| Finding the outlines | 39.4 s, on the Pi |
+| Send and carve | 0.24 s at 10 MHz |
+| Read the model | 27 ms |
+| Voxels in the model | 62,333 |
+| Different from the same carving in software | 0 of 262,144 |
+| Model size | 5.3 × 5.2 × 2.8 cm (the box is about 5 × 5 × 3 cm) |
+
+What the photos taught:
+
+- **Which angles matter more than how many.** With a level camera, the front and the back show the same outline, only mirrored. Spreading four photos over half a turn instead of a full turn cut the extra volume on a simulated mug from 51% to 27%.
+- **Camera tilt must be modelled.** Photos taken from about 30° above first came out as a pyramid. The Pi now estimates the tilt from the outlines, and the FPGA needed no change, because its projection already takes tilt coefficients for each photo.
+- **Distance matters.** The projection has no perspective, so photos taken from very close lose real material: 6% at 20 cm against 1% at 1 m on a simulated box.
+
+**Known limits:** outlines cannot show hollows or holes, so the inside of a mug stays filled. A voxel is almost 1 mm on this box, so slanted surfaces look stepped.
+
 ## Verification
 
 Each module has a self-checking Verilog testbench, run in the Vivado simulator (xsim). The testbench drives the module, works out the expected output itself, compares every result automatically and ends with `TEST PASSED` or `TEST FAILED`.
@@ -141,9 +185,11 @@ Each module has a self-checking Verilog testbench, run in the Vivado simulator (
 - [x] Starts from the on-board flash at power-up, no PC needed ([how it boots](boot/README.md))
 - [x] Raspberry Pi SPI link: full scan on the board, identical to the simulation
 - [x] First scan of a real object: 4 camera photos, turned by hand
-- [ ] Full scan from the camera: more angles, plain background, outline found by the FPGA *(next)*
-- [ ] Turntable with a stepper motor
-- [ ] First live scan
+- [x] Outlines found automatically, without a special background
+- [x] Scan from four hand-held phone photos
+- [x] Web app on the Pi: guided photos, outline check, 3D view, file export
+- [ ] Use the app away from home *(next)*
+- [ ] Turntable with a stepper motor: 18 photos with one press
 
 ## Repository layout
 
@@ -151,10 +197,25 @@ Each module has a self-checking Verilog testbench, run in the Vivado simulator (
 rtl/          synthesizable Verilog
 tb/           self-checking testbenches
 constraints/  timing constraints
-pi/           Raspberry Pi programs (Python)
+pi/           Raspberry Pi link tests and first scan (Python)
+pi/app/       the scanner app
 boot/         starting from the on-board flash
-docs/         images and the scanned model
+docs/         images and the scanned models
 ```
+
+## Install the app
+
+On a Raspberry Pi 5 with SPI enabled, wired to the FPGA board:
+
+```
+sudo apt install python3-opencv python3-skimage python3-spidev
+python3 -m venv --system-site-packages ~/tools
+~/tools/bin/python -m pip install onnxruntime
+git clone https://github.com/Jonathan-Moradi/3DScanner.git
+bash 3DScanner/pi/app/install.sh
+```
+
+The installer downloads the two outline models (183 MB). The edge-snapping model is made on a PC with [`export_mobile_sam.py`](pi/app/export_mobile_sam.py); without it, a traced line stays as drawn. The app has no password, so keep it on a private network.
 
 ## Simulate a module
 
