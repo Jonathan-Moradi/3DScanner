@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" width="900" height="520" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>3DScanner hardware</title>
+  <desc>IMX219 camera on a Raspberry Pi 5, wired over SPI to header JP2 of the Z7-Lite board with a Zynq-7020 FPGA, a 50 MHz oscillator, LEDs, a reset key and boot flash.</desc>
+  <style>
+    .bg { fill: #ffffff; }
+    .fpga { fill: #f4f7f9; stroke: #b9c4cd; }
+    .t { fill: #17212b; font-size: 13px; }
+    .ts { fill: #5a6b7b; font-size: 11px; }
+    .th { fill: #17212b; font-size: 13px; font-weight: 600; }
+    .done { fill: #fbf3e2; stroke: #c7922f; stroke-width: 1.5; }
+    .now { fill: #ffffff; stroke: #c7922f; stroke-width: 1.5; stroke-dasharray: 5 3; }
+    .plan { fill: #ffffff; stroke: #9aa8b4; stroke-width: 1.2; stroke-dasharray: 3 3; }
+    .pi { fill: #e9eef2; stroke: #5a6b7b; stroke-width: 1.2; }
+    .ln { stroke: #5a6b7b; stroke-width: 1.4; fill: none; }
+    .dom { stroke: #9aa8b4; stroke-width: 1; stroke-dasharray: 6 4; }
+    .ar { fill: #5a6b7b; }
+    .pulse { fill: #2a8c9a; }
+    .pulse2 { fill: #c7922f; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .fpga { fill: #151c24; stroke: #3a4652; }
+      .t, .th { fill: #e6edf3; }
+      .ts { fill: #9aa8b4; }
+      .done { fill: #2b2210; stroke: #d9a441; }
+      .now { fill: #0d1117; stroke: #d9a441; }
+      .plan { fill: #0d1117; stroke: #5d6b78; }
+      .pi { fill: #1c2530; stroke: #9aa8b4; }
+      .ln { stroke: #9aa8b4; }
+      .dom { stroke: #5d6b78; }
+      .ar { fill: #9aa8b4; }
+      .pulse { fill: #4fb3c1; }
+      .pulse2 { fill: #d9a441; }
+    }
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" class="ar"/></marker><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" class="ar"/></marker></defs>
+  <rect class="bg" width="900" height="520" rx="10"/>
+  <rect class="pi" x="20" y="34" width="190" height="56" rx="8"/>
+  <text class="th" x="115.0" y="58.5" text-anchor="middle">IMX219 camera</text>
+  <text class="ts" x="115.0" y="74.5" text-anchor="middle">130° wide-angle</text>
+  <path class="ln" d="M115 90V148" marker-end='url(#a)'/>
+  <text class="ts" x="123" y="123" text-anchor="start">CSI ribbon cable</text>
+  <rect class="pi" x="20" y="150" width="190" height="190" rx="8"/>
+  <text class="th" x="115.0" y="170" text-anchor="middle">Raspberry Pi 5</text>
+  <rect class="pi" x="20" y="398" width="190" height="56" rx="8"/>
+  <text class="th" x="115.0" y="422.5" text-anchor="middle">Phone or PC</text>
+  <text class="ts" x="115.0" y="438.5" text-anchor="middle">app in the browser</text>
+  <path class="ln" d="M115 342V396" marker-end='url(#a)' marker-start='url(#a)'/>
+  <text class="ts" x="123" y="373" text-anchor="start">Wi-Fi</text>
+  <rect class="fpga" x="360" y="20" width="520" height="434" rx="10"/>
+  <text class="th" x="376" y="43" text-anchor="start">MicroPhase Z7-Lite board</text>
+  <rect class="bg" stroke="#9aa8b4" x="480" y="64" width="272" height="376" rx="8"/>
+  <text class="th" x="494" y="86" text-anchor="start">AMD Zynq-7020</text>
+  <text class="ts" x="740" y="86" text-anchor="end">xc7z020clg400-2</text>
+  <rect class="done" x="492" y="98" width="248" height="252" rx="8"/>
+  <text class="th" x="504" y="118" text-anchor="start">FPGA fabric</text>
+  <rect class="fpga" x="504" y="196" width="92" height="136" rx="8"/>
+  <text class="th" x="550.0" y="244.5" text-anchor="middle">SPI link</text>
+  <text class="ts" x="550.0" y="260.5" text-anchor="middle">SPI clock</text>
+  <text class="ts" x="550.0" y="276.5" text-anchor="middle">+ FIFO into</text>
+  <text class="ts" x="550.0" y="292.5" text-anchor="middle">core clock</text>
+  <rect class="fpga" x="632" y="196" width="96" height="136" rx="8"/>
+  <text class="th" x="680.0" y="244.5" text-anchor="middle">3D core</text>
+  <text class="ts" x="680.0" y="260.5" text-anchor="middle">100 MHz</text>
+  <text class="ts" x="680.0" y="276.5" text-anchor="middle">64³ voxels</text>
+  <text class="ts" x="680.0" y="292.5" text-anchor="middle">1 per clock</text>
+  <rect class="fpga" x="632" y="128" width="96" height="40" rx="8"/>
+  <text class="th" x="680.0" y="144.5" text-anchor="middle">MMCM</text>
+  <text class="ts" x="680.0" y="160.5" text-anchor="middle">50 to 100 MHz</text>
+  <path class="ln" d="M596 264H630" marker-end='url(#a)' marker-start='url(#a)'/>
+  <path class="ln" d="M680 168V194" marker-end='url(#a)'/>
+  <rect class="fpga" x="492" y="374" width="248" height="54" rx="8"/>
+  <text class="th" x="616.0" y="397.5" text-anchor="middle">ARM side</text>
+  <text class="ts" x="616.0" y="413.5" text-anchor="middle">only loads the design at power-up</text>
+  <path class="ln" d="M616 374V352" marker-end='url(#a)'/>
+  <rect class="pi" x="776" y="122" width="92" height="52" rx="8"/>
+  <text class="th" x="822.0" y="144.5" text-anchor="middle">Oscillator</text>
+  <text class="ts" x="822.0" y="160.5" text-anchor="middle">50 MHz</text>
+  <path class="ln" d="M776 148H730" marker-end='url(#a)'/>
+  <rect class="pi" x="776" y="194" width="92" height="66" rx="8"/>
+  <text class="th" x="822.0" y="215.5" text-anchor="middle">LEDs</text>
+  <text class="ts" x="822.0" y="231.5" text-anchor="middle">status</text>
+  <text class="ts" x="822.0" y="247.5" text-anchor="middle">alive</text>
+  <path class="ln" d="M728 228H774" marker-end='url(#a)'/>
+  <rect class="pi" x="776" y="280" width="92" height="52" rx="8"/>
+  <text class="th" x="822.0" y="302.5" text-anchor="middle">KEY1</text>
+  <text class="ts" x="822.0" y="318.5" text-anchor="middle">reset</text>
+  <path class="ln" d="M776 306H730" marker-end='url(#a)'/>
+  <rect class="pi" x="776" y="375" width="92" height="52" rx="8"/>
+  <text class="th" x="822.0" y="397.5" text-anchor="middle">Flash</text>
+  <text class="ts" x="822.0" y="413.5" text-anchor="middle">16 MB QSPI</text>
+  <path class="ln" d="M776 401H742" marker-end='url(#a)'/>
+  <rect class="pi" x="372" y="180" width="44" height="152" rx="6"/>
+  <text class="th" x="394" y="172" text-anchor="middle">JP2</text>
+  <text class="ts" x="285" y="172" text-anchor="middle">3.3 V, 10 MHz, mode 0</text>
+  <text class="ts" x="200" y="208" text-anchor="end">pin 23</text>
+  <text class="t" x="285" y="199" text-anchor="middle">SCLK</text>
+  <text class="ts" x="394" y="208" text-anchor="middle">17</text>
+  <path class="ln" d="M210 204H370" marker-end='url(#a)'/>
+  <text class="ts" x="200" y="235" text-anchor="end">pin 24</text>
+  <text class="t" x="285" y="226" text-anchor="middle">CS</text>
+  <text class="ts" x="394" y="235" text-anchor="middle">19</text>
+  <path class="ln" d="M210 231H370" marker-end='url(#a)'/>
+  <text class="ts" x="200" y="262" text-anchor="end">pin 19</text>
+  <text class="t" x="285" y="253" text-anchor="middle">MOSI</text>
+  <text class="ts" x="394" y="262" text-anchor="middle">21</text>
+  <path class="ln" d="M210 258H370" marker-end='url(#a)'/>
+  <text class="ts" x="200" y="289" text-anchor="end">pin 21</text>
+  <text class="t" x="285" y="280" text-anchor="middle">MISO</text>
+  <text class="ts" x="394" y="289" text-anchor="middle">23</text>
+  <path class="ln" d="M372 285H212" marker-end='url(#a)'/>
+  <text class="ts" x="200" y="316" text-anchor="end">GND</text>
+  <text class="t" x="285" y="307" text-anchor="middle">GND</text>
+  <text class="ts" x="394" y="316" text-anchor="middle">GND</text>
+  <path class="ln" d="M210 312H372"/>
+  <path class="ln" style="stroke-width:3" d="M419 264H501" marker-start="url(#b)" marker-end="url(#b)"/>
+  <text class="t" x="448" y="254" text-anchor="middle">SPI</text>
+  <text class="th" x="20" y="486" text-anchor="start">Language</text>
+  <text class="ts" x="20" y="504" text-anchor="start">Verilog-2001</text>
+  <text class="th" x="360" y="486" text-anchor="start">Tools</text>
+  <text class="ts" x="360" y="504" text-anchor="start">AMD Vivado (synthesis, xsim), Icarus Verilog</text>
+</svg>
