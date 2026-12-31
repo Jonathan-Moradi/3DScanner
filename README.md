@@ -30,23 +30,39 @@ The path of a photo from the SPI link to the finished voxel model. Colors show w
 
 ## Modules
 
-| Module | What it does | LUT&nbsp;/&nbsp;FF | BRAM | DSP | Slack&nbsp;(ns) |
-|---|---|---:|---:|---:|---:|
-| [`silhouette_extractor`](rtl/silhouette_extractor.v) | Turns each RGB pixel into one bit, object or background. Brightness is computed with shifts and adds, so it needs no multiplier. | 21&nbsp;/&nbsp;13 | 0 | 0 | 7.4 |
-| [`mask_buffer`](rtl/mask_buffer.v) | Stores two 128×128 outlines in one block RAM (ping-pong), so a new photo never overwrites the one being carved. | 55&nbsp;/&nbsp;19 | 1 | 0 | 7.0 |
-| [`projection_datapath`](rtl/projection_datapath.v) | Finds the pixel where a voxel lands, including camera tilt. Fixed-point math in a 4-stage pipeline. | 25&nbsp;/&nbsp;37 | 0 | 7 | 5.3 |
-| [`voxel_grid`](rtl/voxel_grid.v) | Holds the 64³ voxel block in 8 BRAM banks. The core carves one voxel per clock, and the SPI side reads 8 at a time on its own clock. | 44&nbsp;/&nbsp;16 | 8 | 0 | 7.5 |
-| [`voxel_sweeper`](rtl/voxel_sweeper.v) | Walks through all 262,144 voxels, keeps each one lined up with its pixel, and decides carve or keep. | 22&nbsp;/&nbsp;84 | 0 | 0 | 6.9 |
-| [`scanner_core`](rtl/scanner_core.v) | The five modules above wired together: the full 3D core. | 160&nbsp;/&nbsp;133 | 9 | 7 | 5.3 |
-| [`async_fifo`](rtl/async_fifo.v) | Carries bytes safely from the SPI clock to the core clock, using Gray-code pointers and 2-flop synchronizers. | 28&nbsp;/&nbsp;40 | 0 | 0 | 7.5 |
-| [`spi_slave`](rtl/spi_slave.v) | The link to the Pi: receives commands and photos, sends back status and the finished model. | 21&nbsp;/&nbsp;44 | 0 | 0 | 18.2* |
-| [`cmd_decoder`](rtl/cmd_decoder.v) | Turns the Pi's packets into pixels, camera coefficients and scan commands. Broken packets are flagged as errors. | 218&nbsp;/&nbsp;543 | 0 | 0 | 6.9 |
-| [`scanner_top`](rtl/scanner_top.v) | The full design: SPI link, clock crossing, decoder and 3D core, plus the status signals. | 432&nbsp;/&nbsp;762 | 9 | 7 | 4.9 |
-| [`board_top`](rtl/board_top.v) | The design on the real board: 100 MHz clock from the 50 MHz oscillator, reset, SPI pins and status LEDs. | **329&nbsp;/&nbsp;794** | **9** | **7** | **2.7** |
+| Module | What it does | Slack&nbsp;(ns) |
+|---|---|---:|
+| [`silhouette_extractor`](rtl/silhouette_extractor.v) | Turns each RGB pixel into one bit, object or background, using only shifts, adds and a compare. | 7.4 |
+| [`mask_buffer`](rtl/mask_buffer.v) | Stores two 128×128 outlines in one block RAM (ping-pong), so a new photo never overwrites the one in use. | 7.0 |
+| [`projection_datapath`](rtl/projection_datapath.v) | Finds the pixel where a voxel lands, including camera tilt. Fixed-point math in a 4-stage pipeline. | 5.3 |
+| [`voxel_grid`](rtl/voxel_grid.v) | Holds the 64³ voxel block in 8 BRAM banks. Carved one voxel per clock, read 8 at a time on the SPI clock. | 7.5 |
+| [`voxel_sweeper`](rtl/voxel_sweeper.v) | Walks through all 262,144 voxels, keeps each one lined up with its pixel, and decides carve or keep. | 6.9 |
+| [`scanner_core`](rtl/scanner_core.v) | The five modules above wired together: the full 3D core. | 5.3 |
+| [`async_fifo`](rtl/async_fifo.v) | Carries bytes safely from the SPI clock to the core clock, using Gray-code pointers and 2-flop synchronizers. | 7.5 |
+| [`spi_slave`](rtl/spi_slave.v) | The link to the Pi: receives commands and photos, sends back status and the finished model. | 18.2* |
+| [`cmd_decoder`](rtl/cmd_decoder.v) | Turns the Pi's packets into pixels, camera coefficients and scan commands. Broken packets are flagged as errors. | 6.9 |
+| [`scanner_top`](rtl/scanner_top.v) | The full design: SPI link, clock crossing, decoder and 3D core, plus the status signals. | 4.9 |
+| [`board_top`](rtl/board_top.v) | The design on the real board: 100 MHz clock from the 50 MHz oscillator, reset, SPI pins and status LEDs. | **2.7** |
 
-Every module passed its own testbench in simulation. The full design was also tested with the testbench acting as the Raspberry Pi, and then on the real board.
+Every module passed its own testbench in simulation. The full design was also tested with the testbench acting as the Raspberry Pi, and then on the real board, where it uses **329 LUTs, 794 flip-flops, 9 block RAMs and 7 DSPs**.
 
 <sub>Vivado, `xc7z020clg400-2`, 100 MHz clock. `board_top` is after place and route, the others are synthesized on their own. *At a 25 MHz SPI clock.</sub>
+
+### The netlist
+
+How Vivado builds the Verilog. Click a picture to zoom in.
+
+**`scanner_core`:** the five modules of the 3D core, wired together.
+
+[![Vivado schematic of scanner_core with its five modules](docs/img/netlist_scanner_core.png)](docs/img/netlist_scanner_core.png)
+
+**`projection_datapath`:** five multipliers (marked) and a chain of adders turn a voxel into a pixel, one voxel per clock.
+
+[![Vivado schematic of projection_datapath, multipliers marked](docs/img/netlist_projection.png)](docs/img/netlist_projection.png)
+
+**`async_fifo`:** each side's Gray-code pointer passes through two registers (marked) before the other clock uses it.
+
+[![Vivado schematic of async_fifo, synchronizers marked](docs/img/netlist_async_fifo.png)](docs/img/netlist_async_fifo.png)
 
 ## Results
 
